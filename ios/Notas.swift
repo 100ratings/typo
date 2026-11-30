@@ -194,7 +194,7 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
     private var cover:UIView?
     private var launched=false
     private var interacted=false
-    private var checking=false,downloading=false
+    private var checking=false,downloading=false,checkedLaunch=false
     private var feedback=UISelectionFeedbackGenerator()
     private var impact=UIImpactFeedbackGenerator(style:.light)
     override var preferredStatusBarStyle:UIStatusBarStyle { traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent }
@@ -241,7 +241,22 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
     }
     override func viewSafeAreaInsetsDidChange(){super.viewSafeAreaInsetsDidChange();if launched {web.evaluateJavaScript(geometryJS(),completionHandler:nil)}}
     override func traitCollectionDidChange(_ previousTraitCollection:UITraitCollection?){super.traitCollectionDidChange(previousTraitCollection);setNeedsStatusBarAppearanceUpdate()}
-    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){ webView.evaluateJavaScript(geometryJS(),completionHandler:nil) }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+        webView.evaluateJavaScript(geometryJS(),completionHandler:nil)
+        // A failed JavaScript load must not trap the app behind its startup cover.
+        DispatchQueue.main.asyncAfter(deadline:.now()+3){ [weak self] in
+            guard let self=self,self.cover != nil else{return}
+            self.web.evaluateJavaScript("!!document.querySelector('.screen.on')"){ result,_ in
+                if result as? Bool == true {self.reveal()}
+                else {
+                    self.reveal()
+                    let a=UIAlertController(title:"Não foi possível abrir as notas",message:"Toque em Tentar novamente para carregar os arquivos locais.",preferredStyle:.alert)
+                    a.addAction(UIAlertAction(title:"Tentar novamente",style:.default){_ in self.web.reload()})
+                    self.present(a,animated:true)
+                }
+            }
+        }
+    }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
         if let url=action.request.url,url.scheme=="notas",url.host==localHost { decisionHandler(.allow) }
         else {decisionHandler(.cancel)}
@@ -271,6 +286,9 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
         guard let id=body["id"] as? Int else{return}
         switch op {
         case "check":
+            let automatic=body["automatic"] as? Bool == true
+            if automatic && checkedLaunch {reply(id,["ok":true,"version":store.activeVersion]);return}
+            if automatic {checkedLaunch=true}
             guard !checking else{reply(id,["ok":false]);return}
             checking=true
             Task { @MainActor in

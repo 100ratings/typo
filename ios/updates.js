@@ -2,7 +2,7 @@
 async function checkUpdates(autoApply=false){
   updateVersionUI('Verificando…');
   try{
-    const result=await window.__notasRequest('check');
+    const result=await window.__notasRequest('check',{automatic:autoApply});
     remoteVersion=result.version;
     updateVersionUI();
     if(autoApply&&compareVersions(remoteVersion,VERSION)>0&&!window.__notasInteracted) await updateApp(true);

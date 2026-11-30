@@ -5,6 +5,8 @@ OUT="$PWD/build-ios"
 APP="$OUT/Payload/Notas.app"
 rm -rf "$OUT"
 mkdir -p "$APP/web"
+node ios/adapter.test.js
+for test in tests/*.test.js; do node "$test"; done
 cp index.html app.js engine.js categories.js styles.css dictionary.txt version.json manifest.webmanifest sw.js "$APP/web/"
 cp -R assets "$APP/web/"
 cp ios/adapter.js ios/updates.js ios/Info.plist "$APP/"

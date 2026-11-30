@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='1.0.10';
+const VERSION='1.0.11';
 const CACHE='typo-local-'+VERSION;
 const ASSETS=['./','./index.html','./styles.css?v='+VERSION,'./engine.js?v='+VERSION,'./app.js?v='+VERSION,'./dictionary.txt?v='+VERSION,'./manifest.webmanifest?v='+VERSION,'./assets/typologo.png?v='+VERSION,'./assets/fourthfloor.png?v='+VERSION,'./assets/icon-180.png?v='+VERSION,'./assets/icon-192.png?v='+VERSION,'./assets/icon-512.png?v='+VERSION];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});

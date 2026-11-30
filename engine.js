@@ -11,10 +11,17 @@ let DICT=[],RANK=new Map(),FOLD=new Map(),BYLEN=new Map(),BANK=new Map(),PREFIX=
 const KP=new Map();PT_ROWS.forEach((r,y)=>[...r].forEach((c,x)=>KP.set(c,[x+[0,.45,1.45][y],y])));
 const NEAR=new Uint8Array(128*128);for(const [a,x] of KP)for(const [b,y] of KP)if(a!==b&&a.charCodeAt(0)<128&&b.charCodeAt(0)<128&&Math.hypot(x[0]-y[0],x[1]-y[1])<1.25)NEAR[(a.charCodeAt(0)<<7)+b.charCodeAt(0)]=1;
 function isNear(a,b){return !!NEAR[(a.charCodeAt(0)<<7)+b.charCodeAt(0)];}
-function loadDictionary(raw){
- const list=raw.replace(/^\uFEFF/,'').split(/\r?\n/).map(norm).filter(Boolean);
- DICT=[];RANK.clear();FOLD.clear();BYLEN.clear();BANK.clear();PREFIX.clear();
- for(const w of list){if(RANK.has(w))continue;const i=DICT.length;DICT.push(w);RANK.set(w,i);const f=_strip(w);if(!FOLD.has(f))FOLD.set(f,w);
+async function loadDictionary(raw){
+ const list=raw.replace(/^\uFEFF/,'').split(/\r?\n/);
+ ready=false;DICT=[];RANK.clear();FOLD.clear();BYLEN.clear();BANK.clear();PREFIX.clear();cache.clear();
+ let started=performance.now(), processed=0;
+ for(const line of list){
+  // Yield short slices so painting and keyboard events can run during indexing.
+  if((++processed&255)===0&&performance.now()-started>=8){await new Promise(resolve=>setTimeout(resolve,0));started=performance.now();}
+  const w=line.normalize('NFC').toLowerCase();
+  if(!w||RANK.has(w))continue;
+  const i=DICT.length;DICT.push(w);RANK.set(w,i);
+  const f=/^[a-z]+$/.test(w)?w:w.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();if(!FOLD.has(f))FOLD.set(f,w);
   if(!/^\p{L}+$/u.test(w))continue;
   const k=f.length+':'+f[0], bk=BYLEN.get(k)||[];bk.push([f,w,i]);BYLEN.set(k,bk);
   if(w.length>=2){const b=BANK.get(w.length+':'+w[0])||[];b.push(w);BANK.set(w.length+':'+w[0],b);}

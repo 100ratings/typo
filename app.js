@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.15';
+const VERSION='1.0.16';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -9,7 +9,21 @@ const noteStartStyle=()=>Object.prototype.hasOwnProperty.call(NOTE_START_CLASSES
 
 let CAPS=LS.get('typo.captures',[]).filter(c=>c&&typeof c.o==='string');let CUR=null;
 const normSp=s=>s.replace(/\s+/g,' ').trim();
-function entryUpdate(){if(!CUR)return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>{if(c.o===raw){c.read=reading(raw);LS.set('typo.captures',CAPS)}},30);}
+// Only actions that need the complete lexicon wait. Subsequent key actions
+// retain their order rather than using a partial dictionary or losing a tap.
+let pendingInputs=[];
+function deferInput(action,needsDictionary=false){
+  if(ready||(!needsDictionary&&!pendingInputs.length))return false;
+  pendingInputs.push({note:CUR,action});return true;
+}
+function flushInputs(){
+  const pending=pendingInputs;pendingInputs=[];
+  for(const {note,action} of pending)if(note===CUR&&current==='notes')action();
+}
+function updateReading(c,raw){
+  if(ready&&c.o===raw){c.read=reading(raw);LS.set('typo.captures',CAPS)}
+}
+function entryUpdate(){if(!CUR)return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>updateReading(c,raw),30);}
 const $=s=>document.querySelector(s);
 const HAP='<input type="checkbox" switch class="hap-sw" tabindex="-1">';
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -224,7 +238,7 @@ function renderQT(){
           : start ? [['Eu','Eu'],['O','O'],['A','A']] : [['eu','eu'],['que','que'],['e','e']];
   } else {
     const frag=m[1], lw=frag.toLowerCase(), sl=_strip(lw);
-    const pool=completions(frag);
+    const pool=ready?completions(frag):[];
     const comp=pool.slice(0,2).map(w=>{const c=matchCase(frag,w);return [c,c]});
     while(comp.length<2) comp.push(['','']);
     slots=[[S.platform==='android'?frag:`“${curly(frag)}”`,frag],comp[0],comp[1]];
@@ -233,10 +247,10 @@ function renderQT(){
     const shownFrag=(text.match(/(\S+)$/)||[''])[0];
     const realFrag=(real.match(/([\p{L}']+)$/u)||[''])[0];
     const seedM=shownFrag.match(/[\p{L}]/u); const seed=seedM?seedM[0]:'';
-    const ds=decoys(realFrag.length||shownFrag.length||5, realFrag, seed).map(w=>matchCase(shownFrag||w,w));
+    const ds=ready?decoys(realFrag.length||shownFrag.length||5, realFrag, seed).map(w=>matchCase(shownFrag||w,w)):[];
     const d0 = shownFrag || ds[0] || '';
     const q0 = d0 ? (S.platform==='android'?d0:`“${curly(d0)}”`) : '';
-    slots=[[q0,''],[ds[0]||'',''],[ds[1]||'','']];
+    if(ready||shownFrag)slots=[[q0,''],[ds[0]||'',''],[ds[1]||'','']];else slots=slots.map(s=>[s[0],'']);
   }
   qtWords=slots.map(s=>s[1]);
   document.querySelectorAll('#qt .s span').forEach((sp,i)=>{ if(sp.textContent!==slots[i][0]) sp.textContent=slots[i][0] });
@@ -245,13 +259,17 @@ $('#qt').addEventListener('pointerdown',e=>{const s=e.target.closest('.s'); if(s
 $('#qt').addEventListener('pointerup',e=>{
   const s=e.target.closest('.s'); document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn'));
   if(!s) return; const w=qtWords[s.dataset.i]; if(!w) return;
+  acceptSuggestion(w);
+});
+function acceptSuggestion(w){
+  if(deferInput(()=>acceptSuggestion(w),true))return;
   const tr=tickTrick();
   if(tr && S.lockQT) return;       // highlights like a real tap, then does nothing
   const fragLen=(text.match(/[\p{L}']*$/u)||[''])[0].length;
   text=text.slice(0,text.length-fragLen)+w; real=real.slice(0,real.length-fragLen)+w;
   tm.length=text.length-w.length; for(let i=0;i<w.length;i++) tm.push(tr); keyTouched(tr,true);
   commitWord(); text+=' '; real+=' '; tm.push(tr); userShiftOff=false; autoShift(); render();
-});
+}
 $('#qt').addEventListener('pointercancel',()=>document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn')));
 
 /* ============ KEYBOARD ============ */
@@ -399,6 +417,7 @@ function hidePop(){ popEl.classList.remove('on') }
 /* key actions */
 function atWordStart(){ return text==='' || /\s$/.test(text) }
 function insertChar(ch){
+  if(deferInput(()=>insertChar(ch)))return;
   if((mode==='abc'||mode==='acc') && (shift||caps)) ch=ch.toUpperCase();
   const letter=/[\p{L}]/u.test(ch);
   
@@ -420,6 +439,7 @@ function insertChar(ch){
   render();
 }
 function doSpace(){
+  if(deferInput(doSpace,true))return;
   
   const tr=tickTrick();
   if(S.twoPp && secretWord.trim() && ((trkCount>=2 && tr) || (S.twoFree && freeForce))){ keyTouched(true,false); return }   // B: space does nothing during the force
@@ -433,9 +453,11 @@ function doSpace(){
   autoShift(); render();
 }
 function doReturn(){
+  if(deferInput(doReturn,true))return;
   
   const tr=tickTrick(); commitWord(); text+='\n'; real+='\n'; tm.push(tr); keyTouched(tr,false); userShiftOff=false; if(mode!=='abc'){mode='abc';buildKB()} autoShift(); render() }
 function doDelete(word, all=false){
+  if(deferInput(()=>doDelete(word,all)))return;
   if(!text) return;
   
   const n = all ? 0 : word ? text.replace(/\s*\S*$/,'').length : text.length-1;
@@ -444,14 +466,17 @@ function doDelete(word, all=false){
   userShiftOff=false; autoShift(); render();
 }
 function doShift(){
+  if(deferInput(doShift))return;
   const now=Date.now();
   if(caps){ caps=false; shift=false }
   else if(now-lastShiftTap<320){ caps=true; shift=true }
   else { shift=!shift; if(!shift) userShiftOff=true }
   lastShiftTap=now; updateShiftKey();
 }
-function doMode(){ mode = mode==='abc'?'num':'abc'; buildKB(); render() }
-function doMode2(){ mode = mode==='num'?'sym':'num'; buildKB(); render() }
+function doMode(){
+  if(deferInput(doMode))return; mode = mode==='abc'?'num':'abc'; buildKB(); render() }
+function doMode2(){
+  if(deferInput(doMode2))return; mode = mode==='num'?'sym':'num'; buildKB(); render() }
 
 /* pointer handling: characters fire on release like iOS, shift/123/delete fire on press */
 const active=new Map(); let delTimer=null, delCount=0;
@@ -511,6 +536,7 @@ function fmtDate(d){
 }
 let noteDate='';
 function perform(instant=false){
+  pendingInputs=[];
   CUR={o:'',r:'',t:Date.now()};
   tm=[]; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
   prevTrick=false; trkCount=0; secretWord=''; forceIdx=0; freeForce=false;
@@ -531,16 +557,18 @@ function perform(instant=false){
   }));
 }
 function setEditing(on){
-  if(on&&!ready) return; // waits for the dictionary on a direct launch
+  // The note itself does not depend on the lexicon.
   editing=on; notes.classList.toggle('editing',on);
   if(on){ autoShift(); render() } else hidePop();
 }
-$('#nDone').addEventListener('click',()=>{
+$('#nDone').addEventListener('click',finishNote);
+function finishNote(){
   if(!editing) return;
+  if(deferInput(finishNote,true))return;
   if(/\S$/.test(text)){ commitWord(); render() }   // a pending word is settled as the keyboard drops
   else entryUpdate();
   setEditing(false);
-});
+}
 /* New-note button: clear the visible draft as if it had been erased manually,
    without starting a new performance or discarding A's captured word. */
 $('#nNew').addEventListener('click',()=>{
@@ -551,10 +579,12 @@ $('#nNew').addEventListener('click',()=>{
   setEditing(true);
 });
 
+function leaveNote(){if(deferInput(leaveNote))return;entryUpdate();setEditing(false);show('home')}
+
 /* back button: a tap only animates, holding it exits */
 let backT=null;
 ['#nBack','#nBackA'].forEach(sel=>{ const btn=$(sel);
-  btn.addEventListener('pointerdown',()=>{ backT=setTimeout(()=>{ backT=null; entryUpdate(); setEditing(false); show('home') },900) });
+  btn.addEventListener('pointerdown',()=>{ backT=setTimeout(()=>{ backT=null; leaveNote() },900) });
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,()=>clearTimeout(backT)));
 });
 
@@ -593,6 +623,7 @@ notes.addEventListener('touchend',e=>{
 },{passive:true});
 notes.addEventListener('touchcancel',()=>{ swipe=null; cancelHold(); if(revealing) doReveal(false) },{passive:true});
 function exitToSettings(){
+  if(deferInput(exitToSettings))return;
   active.clear(); clearTimeout(delTimer); hidePop(); cancelHold(); if(revealing) doReveal(false);
   if(editing) entryUpdate();
   setEditing(false); show('settings');
@@ -619,6 +650,8 @@ notes.addEventListener('pointerup',e=>lpEnd(e,false));
 notes.addEventListener('pointercancel',e=>lpEnd(e,true));
 notes.addEventListener('contextmenu',e=>e.preventDefault());
 function doReveal(on){
+  // A held reveal waits for the full dictionary; releasing cancels the wait.
+  if(on&&!ready){revealing=true;return;}
   const dt=$('#nDate'), rv=$('#reveal');
   if(on){
     let raw=null;
@@ -643,7 +676,8 @@ function fitLine(el){
 
 
 // Teclado físico para testes e uso no computador; não abre o teclado nativo.
-document.addEventListener('keydown',e=>{if(current!=='notes'||!editing||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Backspace'){e.preventDefault();doDelete(false)}else if(e.key===' '){e.preventDefault();doSpace()}else if(e.key==='Enter'){e.preventDefault();doReturn()}else if(e.key.length===1){e.preventDefault();shift=false;insertChar(e.key.normalize('NFC'));}});
+document.addEventListener('keydown',e=>{if(current!=='notes'||!editing||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Backspace'){e.preventDefault();doDelete(false)}else if(e.key===' '){e.preventDefault();doSpace()}else if(e.key==='Enter'){e.preventDefault();doReturn()}else if(e.key.length===1){e.preventDefault();typePhysical(e.key.normalize('NFC'));}});
+function typePhysical(ch){if(deferInput(()=>typePhysical(ch)))return;shift=false;insertChar(ch)}
 // Lock page scaling without cancelling normal taps (the iOS switch needs them).
 const blockPageZoom=e=>{if(e.cancelable)e.preventDefault()};
 for(const type of ['gesturestart','gesturechange','gestureend','dblclick']){
@@ -703,23 +737,37 @@ function waitLaunchViewport(){
   });
 }
 async function init(){
-  // Keep every screen hidden until the complete note is ready.
+  // Do not wait for the dictionary or the network update check to show the note.
+  // Keep the first complete editing frame below the real iOS safe area.
   applyNotesTheme();
   setRoot(screenColor('notes'));
   checkUpdates(true);
+  const dictRequest=fetch('./dictionary.txt?v='+VERSION).then(async r=>{
+    if(!r.ok)throw Error('Dicionário indisponível');
+    return r.text();
+  });
+  // Attach a handler immediately, even if the request fails before the viewport settles.
+  dictRequest.catch(()=>{});
+  await waitLaunchViewport();
+  if(current==='boot'&&!updateReloading)perform(true);
+  // Let the browser actually paint the note before building the lexical indexes.
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   try{
-    const r=await fetch('./dictionary.txt?v='+VERSION);
-    if(!r.ok) throw Error('Dicionário indisponível');
-    const count=loadDictionary(await r.text());
-    if(count===0) throw Error('Dicionário vazio');
+    const count=await loadDictionary(await dictRequest);
+    if(count===0)throw Error('Dicionário vazio');
     $('#perform').setAttribute('aria-disabled','false');
     $('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;
-    await waitLaunchViewport();
-    if(current==='boot'&&!updateReloading) perform(true);
+    flushInputs();
+    if(current==='notes'){renderQT();if(revealing)doReveal(true);}
+    if(current==='settings')renderSettings();
+    if(CUR?.o&&!CUR.read){const c=CUR,raw=c.o;setTimeout(()=>updateReading(c,raw),30);}
   }catch(err){
+    ready=false;
+    pendingInputs=[];
     $('#perform').title='Não foi possível carregar o dicionário';
     $('#perform').textContent='Dicionário indisponível';
-    if(current==='boot'&&!updateReloading) show('home');
+    if(current==='notes')entryUpdate();
+    if((current==='boot'||current==='notes')&&!updateReloading){setEditing(false);show('home');}
     console.error(err);
   }
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){

@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.21';
+const VERSION='1.0.22';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 /* ===== Shared configuration: explicit, versioned allowlist, never captured data ===== */
 const PRESET_DEFAULTS=Object.freeze({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'});
@@ -89,7 +89,7 @@ function flushInputs(){
 function updateReading(c,raw){
   if(c.o===raw){c.read=reading(raw,c.wordList||S.wordList);LS.set('typo.captures',CAPS)}
 }
-function entryUpdate(){if(!CUR)return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>updateReading(c,raw),30);}
+function entryUpdate(){if(!CUR||(S.twoPp&&twoStage==='b'&&CUR.saved))return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>updateReading(c,raw),30);}
 const $=s=>document.querySelector(s);
 const HAP='<input type="checkbox" switch class="hap-sw" tabindex="-1">';
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -204,7 +204,7 @@ function renderSettings(){
  $('#rowNb').classList.toggle('hide',S.fx!=='letter');$('#rowUl').classList.toggle('hide',S.fx!=='space');
  $('#fxFoot').textContent=S.fx==='space'?'Ao pressionar espaço ou retorno, a palavra é substituída por outra de mesmo tamanho, '+(S.keepFirst?'com a mesma primeira letra.':'com uma primeira letra diferente.'):'Cada letra aparece como '+({left:'a letra da esquerda',right:'a letra da direita',either:'uma tecla vizinha',random:'uma letra aleatória'}[S.nb])+'.'+(S.keepFirst?' A primeira letra não muda.':'');
  $('#rowCont').classList.toggle('hide',!S.twoPp||S.twoFree);$('#rowFree').classList.toggle('hide',!S.twoPp);
- $('#twoFoot').textContent=!S.twoPp?'O participante A digita normalmente; pressione e segure a nota para revelar.':S.twoFree?'B apaga a nota e digita livremente; a palavra de A aparece.':S.twoCont?'B continua nas próximas linhas; na linha do efeito aparece a palavra de A.':'B apaga a nota e repete a sequência; no momento do efeito aparece a palavra de A.';
+ $('#twoFoot').textContent=!S.twoPp?'O participante A digita normalmente; pressione e segure a nota para revelar.':S.twoFree?'A digita no momento do efeito. B apaga tudo e digita qualquer palavra, sem repetir linhas ou pausas. Aparece a melhor correspondência de A na lista selecionada.':S.twoCont?'A digita no momento do efeito. B continua na mesma nota, sem apagar, e repete a sequência de linhas ou pausas. No próximo momento do efeito aparece a melhor correspondência de A.':'A digita no momento do efeito. B apaga tudo e repete as linhas ou pausas de A. No momento do efeito aparece a melhor correspondência de A na lista selecionada.';
  $('#rowArm').classList.toggle('hide',S.trig!=='pause');$('#rowRel').classList.toggle('hide',S.trig!=='pause');$('#rowLine').classList.toggle('hide',S.trig!=='line');$('#rowKbRaise').classList.toggle('hide',S.platform!=='android');
  $('#trigFoot').textContent=S.trig==='always'?'O efeito fica ativo sempre.':S.trig==='pause'?`A digitação começa normalmente. Após ${S.armS} segundos de pausa, o efeito é ativado. Outra pausa de ${S.relS} segundos encerra o efeito.`:`O efeito acontece na linha ${S.line}. As demais linhas funcionam normalmente.`;
  renderPresetStatus();$('#dictionaryError').hidden=!dictionaryFailed;renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
@@ -229,23 +229,72 @@ function neighbour(c){const lc=c.toLowerCase();let out=lc;const f=_strip(lc);if(
 /* tm[i] is true when character i was typed while the trick was live. Only those characters are ever
    recorded; normal typing is never logged. */
 let tm=[], phase='normal', lastKeyAt=0, hadNormal=false, trickUsed=false, trickChars=0;
-let prevTrick=false, trkCount=0, secretWord='', forceIdx=0, freeForce=false;   // two participant state
-
+/* Two participants: explicit A/B handoff, independent of effect edges.
+   Preserve A's original keystrokes, but force only a validated lexical candidate. */
+let twoStage='a', secretWord='', forceWord='', forceIdx=0, forceStart=-1, forceDone=false, deleteCapture='', twoTargetLine=0;
+const twoContinuation=()=>S.twoPp&&S.twoCont&&!S.twoFree;
+const currentLine=()=>text.split('\n').length;
+function resetTwo(){
+  twoStage='a';secretWord='';forceWord='';forceIdx=0;forceStart=-1;forceDone=false;deleteCapture='';twoTargetLine=+S.line;
+}
+function resetPause(){
+  phase='normal';hadNormal=false;trickUsed=false;trickChars=0;lastKeyAt=Date.now();
+}
+function captureA(){
+  if(!S.twoPp||twoStage!=='a')return;
+  secretWord=trickText().o;
+}
+function sealA(raw,targetLine){
+  if(!S.twoPp||twoStage!=='a'||!raw.trim())return false;
+  secretWord=raw.trim();
+  // Use the same category and ranking as the secret reveal. Never force garbage.
+  forceWord=reading(secretWord,CUR?.wordList||S.wordList).alts[0]||'';
+  twoStage='b';twoTargetLine=targetLine;forceIdx=0;forceStart=-1;forceDone=false;deleteCapture='';
+  return true;
+}
 function trickState(){
-  if(S.trig==='line'){ const ln=text.split('\n').length; return (S.twoPp && S.twoCont) ? (ln % (+S.line) === 0) : (ln === (+S.line)); }
-  if(S.trig!=='pause') return true;
+  if(S.twoPp&&twoStage==='b'){
+    if(forceDone||!forceWord)return false;
+    if(S.twoFree||(S.trig==='pause'&&forceStart>=0))return true;
+  }
+  if(S.trig==='line'){
+    const line=S.twoPp&&twoStage==='b'?twoTargetLine:+S.line;
+    return currentLine()===line;
+  }
+  if(S.trig!=='pause')return true;
   const idle=Date.now()-lastKeyAt;
-  if(phase==='normal' && !trickUsed && hadNormal && idle>=S.armS*1000) phase='trick';
-  else if(phase==='trick' && trickChars>0 && idle>=S.relS*1000){ phase='normal'; hadNormal=false; trickUsed = S.twoPp ? false : true; }
+  if(phase==='normal'&&!trickUsed&&hadNormal&&idle>=S.armS*1000){
+    phase='trick';
+    if(S.twoPp)trickChars=0;
+  }else if(phase==='trick'&&trickChars>0&&idle>=S.relS*1000){
+    if(twoContinuation()&&twoStage==='a'&&secretWord.trim()){
+      entryUpdate();sealA(secretWord,+S.line);
+    }
+    phase='normal';hadNormal=false;trickUsed=S.twoPp?false:true;
+    if(S.twoPp)trickChars=0;
+  }
   return phase==='trick';
 }
-/* rising edge of the trick marks a new participant's secret session */
-function tickTrick(){
-  const tr=trickState();
-  if(tr && !prevTrick){ trkCount++; if(S.twoPp && trkCount>=2) forceIdx=0; else if(S.twoPp && trkCount===1) secretWord=''; }
-  prevTrick=tr; return tr;
+function tickTrick(){return trickState()}
+const forcing=tr=>!!(S.twoPp&&twoStage==='b'&&forceWord&&!forceDone&&(S.twoFree||tr));
+const captureTrick=tr=>tr&&(!S.twoPp||twoStage==='a');
+function appendForced(all=false){
+  if(forceIdx>=forceWord.length)return;
+  if(forceStart<0)forceStart=text.length;
+  const start=forceIdx;
+  if(all)forceIdx=forceWord.length;
+  else{
+    // A compound's internal spaces are inserted automatically with the next letter.
+    while(forceIdx<forceWord.length&&/\s/u.test(forceWord[forceIdx]))forceIdx++;
+    if(forceIdx<forceWord.length)forceIdx++;
+  }
+  const chunk=forceWord.slice(start,forceIdx);
+  text+=chunk;real+=chunk;for(let i=0;i<chunk.length;i++)tm.push(false);
+  keyTouched(true,true);userShiftOff=false;if(shift&&!caps)shift=false;
 }
-const forcing = () => S.twoPp && secretWord.trim() && trkCount>=2 && prevTrick;
+function completeForce(){
+  if(S.twoPp&&twoStage==='b'&&forceIdx>0&&!forceDone)appendForced(true);
+}
 function keyTouched(tr,letter){ lastKeyAt=Date.now(); if(letter){ if(tr) trickChars++; else hadNormal=true } }
 function trickText(){
   let o='', r='';
@@ -363,10 +412,12 @@ function acceptSuggestion(w){
   if(deferInput(()=>acceptSuggestion(w),true))return;
   const tr=tickTrick();
   if(tr && S.lockQT) return;       // highlights like a real tap, then does nothing
+  if(forcing(tr)){appendForced();render();return}
+  if(S.twoPp&&twoStage==='a')deleteCapture='';
   const fragLen=(text.match(/[\p{L}']*$/u)||[''])[0].length;
   text=text.slice(0,text.length-fragLen)+w; real=real.slice(0,real.length-fragLen)+w;
-  tm.length=text.length-w.length; for(let i=0;i<w.length;i++) tm.push(tr); keyTouched(tr,true);
-  commitWord(); text+=' '; real+=' '; tm.push(tr); userShiftOff=false; autoShift(); render();
+  tm.length=text.length-w.length; for(let i=0;i<w.length;i++) tm.push(captureTrick(tr)); keyTouched(tr,true);captureA();
+  commitWord(); text+=' '; real+=' '; tm.push(captureTrick(tr)); captureA();userShiftOff=false; autoShift(); render();
 }
 $('#qt').addEventListener('pointercancel',()=>document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn')));
 
@@ -524,19 +575,16 @@ function insertChar(ch){
   if(deferInput(()=>insertChar(ch)))return;
   if((mode==='abc'||mode==='acc') && (shift||caps)) ch=ch.toUpperCase();
   const letter=/[\p{L}]/u.test(ch);
-  
   const tr=tickTrick();
-  if(S.twoPp && secretWord.trim() && ((trkCount>=2 && tr) || (S.twoFree && freeForce))){
-    // participant B: whatever they press, participant A's word types out, letter by letter
-    if(letter){ const sw=secretWord.trim(); if(forceIdx<sw.length){ const c2=sw[forceIdx++]; text+=c2; real+=c2; tm.push(false); keyTouched(true,true); userShiftOff=false;  render(); } }
-    if(shift&&!caps) shift=false;
+  if(forcing(tr)){
+    if(letter){appendForced();render()}
     return;
   }
+  if(S.twoPp&&twoStage==='a')deleteCapture='';
   let shown=ch;
-  if(tr && S.fx==='letter' && letter && !(S.keepFirst && atWordStart())) shown=neighbour(ch);
-  text+=shown; real+=ch; tm.push(tr); keyTouched(tr,letter);
-  if(S.twoPp && tr && trkCount===1) secretWord+=ch;   // capture participant A's word, safe from B's deletions
-   
+  const capture=captureTrick(tr);
+  if(capture && S.fx==='letter' && letter && !(S.keepFirst && atWordStart())) shown=neighbour(ch);
+  text+=shown; real+=ch; tm.push(capture); keyTouched(tr,letter);captureA();
   if(shift&&!caps) shift=false;
   userShiftOff=false;
   if(mode!=='abc' && ch==="'"){ mode='abc'; buildKB() }
@@ -544,30 +592,56 @@ function insertChar(ch){
 }
 function doSpace(){
   if(deferInput(doSpace,true))return;
-  
   const tr=tickTrick();
-  if(S.twoPp && secretWord.trim() && ((trkCount>=2 && tr) || (S.twoFree && freeForce))){ keyTouched(true,false); return }   // B: space does nothing during the force
-  if(tr && S.lockSpace){ keyTouched(tr,false); return }   // pressed, lit and ticked, but nothing typed
-  const now=Date.now();
-  if(now-lastSpace<420 && /[\p{L}0-9] $/u.test(text)){
-    text=text.slice(0,-1)+'. '; real=real.slice(0,-1)+'. '; tm.pop(); tm.push(tr,tr); keyTouched(tr,false); lastSpace=0; userShiftOff=false; autoShift(); render(); return;
+  if(forcing(tr)){
+    if(!S.lockSpace&&forceIdx>0){completeForce();render()}
+    keyTouched(true,false);return;
   }
-  commitWord(); text+=' '; real+=' '; tm.push(tr); keyTouched(tr,false); if(S.twoPp && tr && trkCount===1) secretWord+=' '; lastSpace=now; userShiftOff=false;
+  if(tr && S.lockSpace){ keyTouched(tr,false); return }
+  if(S.twoPp&&twoStage==='a')deleteCapture='';
+  const capture=captureTrick(tr),now=Date.now();
+  if(now-lastSpace<420 && /[\p{L}0-9] $/u.test(text)){
+    text=text.slice(0,-1)+'. '; real=real.slice(0,-1)+'. '; tm.pop(); tm.push(capture,capture); keyTouched(tr,false);captureA();lastSpace=0; userShiftOff=false; autoShift(); render(); return;
+  }
+  commitWord(); text+=' '; real+=' '; tm.push(capture); keyTouched(tr,false);captureA();lastSpace=now; userShiftOff=false;
   if(mode!=='abc'){ mode='abc'; buildKB() }
   autoShift(); render();
 }
 function doReturn(){
   if(deferInput(doReturn,true))return;
-  
-  const tr=tickTrick(); commitWord(); text+='\n'; real+='\n'; tm.push(tr); keyTouched(tr,false); userShiftOff=false; if(mode!=='abc'){mode='abc';buildKB()} autoShift(); render() }
+  const tr=tickTrick(),wasForce=forcing(tr),ln=currentLine();
+  if(wasForce){
+    if(forceIdx===0){keyTouched(true,false);return}
+    completeForce();forceDone=true;
+  }
+  if(S.twoPp&&twoStage==='a')deleteCapture='';
+  commitWord(); text+='\n'; real+='\n'; tm.push(captureTrick(tr));keyTouched(tr,false);captureA();
+  // A completed the selected line. B's effect is exactly N lines later,
+  // including N=1 where a false-to-true edge can never identify a new person.
+  if(twoContinuation()&&twoStage==='a'&&S.trig==='line'&&tr&&secretWord.trim())sealA(secretWord,ln+(+S.line));
+  userShiftOff=false;if(mode!=='abc'){mode='abc';buildKB()}autoShift();render();
+}
 function doDelete(word, all=false){
   if(deferInput(()=>doDelete(word,all)))return;
   if(!text) return;
-  
-  const n = all ? 0 : word ? text.replace(/\s*\S*$/,'').length : text.length-1;
-  text=text.slice(0,n); real=real.slice(0,n); tm.length=n; lastKeyAt=Date.now();  
-  if(S.twoPp && S.twoFree && secretWord.trim() && trkCount>=1 && text===''){ freeForce=true; forceIdx=0; }
-  userShiftOff=false; autoShift(); render();
+  const n=all?0:word?text.replace(/\s*\S*$/,'').length:text.length-1;
+  // Snapshot at the start of the erase gesture, not after the last character
+  // disappears. If A resumes typing, the new live capture replaces it.
+  if(S.twoPp&&twoStage==='a'&&!deleteCapture&&secretWord.trim()){
+    deleteCapture=secretWord;entryUpdate();
+  }
+  text=text.slice(0,n);real=real.slice(0,n);tm.length=n;lastKeyAt=Date.now();
+  if(S.twoPp){
+    if(twoStage==='a'){
+      if(n===0&&deleteCapture){sealA(deleteCapture,+S.line);resetPause()}
+      else captureA();
+    }
+    if(twoStage==='b'){
+      if(n===0){forceIdx=0;forceStart=-1;forceDone=false;twoTargetLine=+S.line;resetPause()}
+      else if(forceStart>=0&&n<forceStart+forceIdx){forceIdx=Math.max(0,n-forceStart);forceDone=false;if(n<forceStart)forceStart=-1}
+    }
+  }
+  userShiftOff=false;autoShift();render();
 }
 function doShift(){
   if(deferInput(doShift))return;
@@ -659,7 +733,7 @@ function perform(instant=false){
   resetKeyboardTouches(); pendingInputs=[];
   CUR={o:'',r:'',t:Date.now(),wordList:S.wordList};
   tm=[]; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
-  prevTrick=false; trkCount=0; secretWord=''; forceIdx=0; freeForce=false;
+  resetTwo();
   
   text=''; real=''; marks=[]; mode='abc'; caps=false; userShiftOff=false; autoShift();
   noteDate = S.platform==='android'
@@ -685,6 +759,8 @@ $('#nDone').addEventListener('click',finishNote);
 function finishNote(){
   if(!editing) return;
   if(deferInput(finishNote,true))return;
+  if(S.twoPp&&twoStage==='a'){deleteCapture='';captureA()}
+  if(S.twoPp&&twoStage==='b'&&forceIdx>0&&!forceDone){completeForce();forceDone=true;render()}
   if(/\S$/.test(text)){ commitWord(); render() }   // a pending word is settled as the keyboard drops
   else entryUpdate();
   setEditing(false);

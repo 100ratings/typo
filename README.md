@@ -97,3 +97,30 @@ no PWA não são sobrescritas pelo cookie.
 
 `node tests/presets.test.js` verifica 5.000 combinações de preferências,
 links inválidos, migração simulada para o PWA e preservação de dados locais.
+
+## Dois participantes (v1.0.22)
+
+A passagem de A para B não depende mais de uma transição implícita entre
+estados do efeito. Uma exclusão completa (inclusive Nova nota) preserva
+a captura anterior e reinicia a sequência de linhas ou de pausas. Na
+continuação, a saída da linha do efeito prepara a próxima linha-alvo,
+inclusive quando a linha escolhida é 1. Com pausas, a primeira pausa de
+retorno ao normal prepara a etapa de B; ao começar a digitar a palavra
+forçada, novas pausas não interrompem sua conclusão.
+
+A captura de A corresponde às teclas efetivamente pressionadas, incluindo
+correções. B recebe a primeira correspondência do mesmo motor e lista
+usados pela revelação, não o texto visual alterado nem os erros brutos de A.
+Sem uma correspondência válida, não há força e B digita normalmente.
+Palavras compostas recebem os espaços automaticamente. Retorno ou Concluir
+preenche as letras restantes depois de B iniciar a digitação; apagar
+letras rebobina a posição da força. A captura de A permanece no histórico.
+Uma nova apresentação iniciada pelas Configurações reinicia a sessão.
+
+`node tests/two-participants.test.js --exhaustive` valida 13.509
+apresentações simuladas com as funções reais de digitação, captura,
+revelação, exclusão e conclusão, o dicionário completo e as quatro listas.
+São 1.200 combinações de modos, linhas, pausas, efeitos, bloqueio de espaço
+e palavras exatas/alteradas; mais 12.309 apresentações para todas as 4.103
+entradas das listas em cada modo, além das regressões específicas.
+O teste usa um relógio determinístico e DOM simulado, não um iPhone físico.

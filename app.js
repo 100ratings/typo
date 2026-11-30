@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.13';
+const VERSION='1.0.14';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -526,6 +526,7 @@ function perform(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ notes.classList.remove('noanim'); setEditing(true) }));
 }
 function setEditing(on){
+  if(on&&!ready) return; // waits for the dictionary on a direct launch
   editing=on; notes.classList.toggle('editing',on);
   if(on){ autoShift(); render() } else hidePop();
 }
@@ -679,5 +680,28 @@ let walkIdx=0;function closeWalk(){const e=$('#walkOv');if(e)e.remove();LS.set('
 function showWalk(){walkIdx=0;walkRender()}
 function walkRender(){let el=$('#walkOv');if(!el){el=document.createElement('div');el.id='walkOv';el.className='ov show';document.body.appendChild(el)}const [title,desc]=WALK[walkIdx];el.innerHTML=`<div class="ovwrap ovcard" style="margin:auto 0"><div class="ovtitle">${title}</div><div class="ovsub">${desc}</div><div class="ovdots">${WALK.map((_,i)=>`<i class="${i===walkIdx?'on':i<walkIdx?'done':''}"></i>`).join('')}</div></div><div class="ovrow"><button class="ovlink" data-w="back">${walkIdx?'Voltar':'Pular'}</button><button class="ovbtn" data-w="next" style="flex:1">${walkIdx===WALK.length-1?'Começar':'Próximo'}</button></div>`;el.onclick=e=>{let b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='back'){if(!walkIdx)closeWalk();else{walkIdx--;walkRender()}}else if(walkIdx===WALK.length-1)closeWalk();else{walkIdx++;walkRender()}}}
 $('#walkStart').addEventListener('click',e=>{if(!notHap(e)){show('home');showWalk()}});
-async function init(){show('home');checkUpdates(true);try{const r=await fetch('./dictionary.txt?v='+VERSION);if(!r.ok)throw Error('Dicionário indisponível');const count=loadDictionary(await r.text());if(count===0)throw Error('Dicionário vazio');$('#perform').setAttribute('aria-disabled','false');$('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;}catch(err){$('#perform').title='Não foi possível carregar o dicionário';$('#perform').textContent='Dicionário indisponível';console.error(err)}if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});}}
+async function init(){
+  // Real launches go directly to the blank note; the old menu is still
+  // reachable from the existing long-press back gesture.
+  applyNotesTheme();
+  show('notes');
+  checkUpdates(true);
+  try{
+    const r=await fetch('./dictionary.txt?v='+VERSION);
+    if(!r.ok) throw Error('Dicionário indisponível');
+    const count=loadDictionary(await r.text());
+    if(count===0) throw Error('Dicionário vazio');
+    $('#perform').setAttribute('aria-disabled','false');
+    $('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;
+    if(current==='notes'&&!updateReloading) perform();
+  }catch(err){
+    $('#perform').title='Não foi possível carregar o dicionário';
+    $('#perform').textContent='Dicionário indisponível';
+    if(current==='notes'&&!updateReloading) show('home');
+    console.error(err);
+  }
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
+  }
+}
 init();

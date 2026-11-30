@@ -59,3 +59,20 @@ node tests/lexicon.test.js
 git show 38b63bd89b0b428c2c19a530ced12698f6baa20c:engine.js > /tmp/typo-v1.0.18.js
 node tests/benchmark.js /tmp/typo-v1.0.18.js 65 31121774
 ```
+
+## Resposta tátil do teclado (v1.0.20)
+
+As teclas e sugestões usam a área inteira do interruptor nativo transparente de
+iOS, sem modificar o desenho do teclado. A captura de ponteiro pertence ao
+controle tocado, e as posições compartilhadas entre layouts preservam o mesmo
+elemento DOM e sua geometria. A repetição de apagar é vinculada ao dedo que
+iniciou a pressão; o cancelamento, a perda de captura e a saída da edição
+limpam o estado sem duplicar a digitação. O botão de teste usa o mesmo
+interruptor. Em navegadores com a API de vibração, o caminho existente é mantido.
+
+`node tests/haptics.test.js` verifica 21.000 interações sintéticas com os
+manipuladores reais, cinco larguras de celular, transições, deslizes, cancelamentos,
+toques sobrepostos, repetição e desativação da resposta tátil. Esses testes
+verificam o software e os controles, não a vibração física do Taptic Engine.
+A disponibilidade e a intensidade continuam sujeitas ao iOS e ao dispositivo.
+O motor de identificação, as listas e os dados locais não foram alterados.

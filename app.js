@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.19';
+const VERSION='1.0.20';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 S.wordList=normalizeCategory(S.wordList);
@@ -132,7 +132,9 @@ document.querySelectorAll('input[name="noteStart"]').forEach(r=>r.addEventListen
 document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',e=>{const l=e.target.closest('label');if(!l||notHap(e))return;S[seg.dataset.set]=l.dataset.v;if(S.trig==='always'&&S.twoPp)S.trig='line';saveS();renderSettings()}));
 document.querySelectorAll('.tog').forEach(t=>t.addEventListener('click',e=>{if(notHap(e))return;S[t.dataset.tog]=!S[t.dataset.tog];if(S.twoPp&&S.trig==='always')S.trig='line';saveS();renderSettings()}));
 $('#clearCaps').addEventListener('click',e=>{if(notHap(e))return;CAPS=[];LS.set('typo.captures',CAPS);renderSettings()});
-$('#hapTest').addEventListener('click',e=>{if(!notHap(e))vib(20)});
+// The test uses the same direct native switch as the keyboard. On browsers
+// with the Vibration API, request one pulse on the switch activation only.
+$('#hapTest').addEventListener('click',e=>{if(notHap(e))vib(20)});
 function neighbour(c){const lc=c.toLowerCase();let out=lc;const f=_strip(lc);if(S.nb==='random'){do{out=PT_ALPHA[Math.floor(Math.random()*PT_ALPHA.length)]}while(out===lc)}else{for(const r of PT_ROWS){const i=r.indexOf(lc)>=0?r.indexOf(lc):r.indexOf(f);if(i<0)continue;const l=r[i-1],rr=r[i+1];out=S.nb==='left'?l||rr:S.nb==='right'?rr||l:l&&rr?(Math.random()<.5?l:rr):l||rr;break}}return c===lc?out:out.toUpperCase()}
 /* ============ NOTE MODEL ============
    text = what the note shows. real = what the spectator actually pressed.
@@ -260,7 +262,11 @@ function renderQT(){
   qtWords=slots.map(s=>s[1]);
   document.querySelectorAll('#qt .s span').forEach((sp,i)=>{ if(sp.textContent!==slots[i][0]) sp.textContent=slots[i][0] });
 }
-$('#qt').addEventListener('pointerdown',e=>{const s=e.target.closest('.s'); if(s&&qtWords[s.dataset.i]) s.classList.add('dn')});
+$('#qt').addEventListener('pointerdown',e=>{
+  const s=e.target.closest('.s'); if(!s) return;
+  if(S.haptics) vib(8);
+  if(qtWords[s.dataset.i]) s.classList.add('dn');
+});
 $('#qt').addEventListener('pointerup',e=>{
   const s=e.target.closest('.s'); document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn'));
   if(!s) return; const w=qtWords[s.dataset.i]; if(!w) return;
@@ -290,14 +296,17 @@ const LAY={
 };
 let KEYS=[], kbH=0;
 const keysEl=$('#keys');
-const POOL=[]; // label elements are reused, never thrown away, so a finger is never left on a removed node
-function poolEl(i){
-  while(POOL.length<=i){
-    const l=document.createElement('label'); l.className='k';
+// Stable physical slots, not the current layout's array indices. The native
+// control under a finger must survive a mode change (especially ABC/123,
+// symbols, delete, space and return, whose array indices used to change).
+const POOL=new Map();
+function poolEl(slot){
+  if(!POOL.has(slot)){
+    const l=document.createElement('label'); l.className='k'; l.dataset.slot=slot;
     l.innerHTML=`${S.haptics?HAP:''}<div class="v"></div>`;
-    keysEl.appendChild(l); POOL.push(l);
+    keysEl.appendChild(l); POOL.set(slot,l);
   }
-  return POOL[i];
+  return POOL.get(slot);
 }
 function syncPoolHaptics(){
   POOL.forEach(l=>{ const sw=l.querySelector('.hap-sw');
@@ -344,7 +353,9 @@ function buildKB(){
   const ys=Object.keys(byRow).map(Number).sort((a,b)=>a-b);
   ys.forEach((y,ri)=>{
     const row=byRow[y].sort((a,b)=>a.x-b.x);
+    let charIndex=0;
     row.forEach((k,i)=>{
+      k.slot=k.type==='char'?('r'+ri+'c'+charIndex++):(k.type==='shift'||k.type==='mode2'?'modifier':k.type);
       k.hx=i===0?0:(row[i-1].x+row[i-1].w+k.x)/2;
       k.hr=i===row.length-1?W:(k.x+k.w+row[i+1].x)/2;
       k.hy=ri===0?0:y-(pitch-kh)/2;
@@ -354,7 +365,7 @@ function buildKB(){
   KEYS=keys;
   keysEl.style.height=(top+3*pitch+kh+6)+'px';
   keys.forEach((k,i)=>{
-    const l=poolEl(i); k.el=l;
+    const l=poolEl(k.slot); k.el=l;
     l.className=`k ${k.cls}`; l.dataset.i=i; l.style.display='block';
     l.style.cssText=`left:${k.hx}px;top:${k.hy}px;width:${k.hr-k.hx}px;height:${k.hb-k.hy}px`;
     const v=l.querySelector('.v');
@@ -362,7 +373,8 @@ function buildKB(){
     const inner = k.type==='shift'?ICON.shift : k.type==='del'?ICON.del : (k.type==='ret'&&S.platform==='android')?ICON.enter : `<span>${esc(k.label)}</span>`;
     if(v.dataset.c!==inner){ v.innerHTML=inner; v.dataset.c=inner }
   });
-  for(let i=keys.length;i<POOL.length;i++) POOL[i].style.display='none';
+  const visibleSlots=new Set(keys.map(k=>k.slot));
+  POOL.forEach((l,slot)=>{ if(!visibleSlots.has(slot)) l.style.display='none' });
   $('#kbfoot').style.height=S.platform==='android'
     ? `calc(env(safe-area-inset-bottom, 0px) + ${Math.max(36,12+(+S.kbRaise||0))}px)`
     : 'max(46px, calc(env(safe-area-inset-bottom, 0px) + 30px))';
@@ -484,7 +496,14 @@ function doMode2(){
   if(deferInput(doMode2))return; mode = mode==='num'?'sym':'num'; buildKB(); render() }
 
 /* pointer handling: characters fire on release like iOS, shift/123/delete fire on press */
-const active=new Map(); let delTimer=null, delCount=0;
+const active=new Map(); let delTimer=null, delCount=0, delPointer=null;
+function stopDeleteRepeat(){
+  clearTimeout(delTimer); delTimer=null; delPointer=null;
+}
+function resetKeyboardTouches(){
+  for(const k of active.values()) unpress(k);
+  active.clear(); stopDeleteRepeat(); hidePop();
+}
 function keyAt(cx,cy){
   const r=keysEl.getBoundingClientRect(), x=cx-r.left, y=cy-r.top;
   return KEYS.find(k=>x>=k.hx&&x<k.hr&&y>=k.hy&&y<k.hb)||null;
@@ -498,10 +517,11 @@ function fire(k){
 }
 keysEl.addEventListener('pointerdown',e=>{
   const k=keyAt(e.clientX,e.clientY); if(!k) return;
-  // Capture on the real key label so a trusted click still activates its native
-  // switch. Capturing on the parent retargets the click away from the switch.
-  // Pointer events continue bubbling to keysEl, preserving the typing model.
-  try{ (S.haptics?k.el:keysEl).setPointerCapture(e.pointerId) }catch(_){}
+  // Keep the actual, directly touched native switch as the capture target.
+  // Capturing on its label/ancestor can retarget a trusted native activation.
+  // Do not synthesize clicks or prevent the native switch's default action.
+  const target=S.haptics&&notHap(e)?e.target:(S.haptics?k.el:keysEl);
+  try{ target.setPointerCapture(e.pointerId) }catch(_){}
   for(const [id,a] of active){ if(a.type==='char'){ unpress(a); fire(a); active.delete(id) } }
   if(S.haptics) vib(8);
   active.set(e.pointerId,k); press(k);
@@ -509,8 +529,13 @@ keysEl.addEventListener('pointerdown',e=>{
   else if(k.type==='mode'){ unpress(k); doMode() }
   else if(k.type==='mode2'){ unpress(k); doMode2() }
   else if(k.type==='del'){
-    doDelete(false); delCount=0; clearTimeout(delTimer);
-    delTimer=setTimeout(function rep(){ delCount++; doDelete(delCount>12); delTimer=setTimeout(rep, delCount>12?220:95) },480);
+    doDelete(false); stopDeleteRepeat(); delCount=0; delPointer=e.pointerId;
+    const owner=delPointer;
+    delTimer=setTimeout(function rep(){
+      if(delPointer!==owner) return;
+      delCount++; doDelete(delCount>12);
+      if(delPointer===owner) delTimer=setTimeout(rep, delCount>12?220:95);
+    },480);
   }
 });
 keysEl.addEventListener('pointermove',e=>{
@@ -520,7 +545,7 @@ keysEl.addEventListener('pointermove',e=>{
 });
 function endPtr(e,cancel){
   const k=active.get(e.pointerId);
-  clearTimeout(delTimer);
+  if(delPointer===e.pointerId) stopDeleteRepeat();
   if(!k) return;
   active.delete(e.pointerId); unpress(k);
   if(k.type==='del'||k.type==='shift'||k.type==='mode'||k.type==='mode2') return;
@@ -528,6 +553,9 @@ function endPtr(e,cancel){
 }
 keysEl.addEventListener('pointerup',e=>endPtr(e,false));
 keysEl.addEventListener('pointercancel',e=>endPtr(e,true));
+// Some browsers can lose capture without delivering the usual end event.
+// The active map makes this idempotent after a regular up/cancel.
+keysEl.addEventListener('lostpointercapture',e=>endPtr(e,true));
 $('#kb').addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ============ NOTES FLOW ============ */
@@ -541,7 +569,7 @@ function fmtDate(d){
 }
 let noteDate='';
 function perform(instant=false){
-  pendingInputs=[];
+  resetKeyboardTouches(); pendingInputs=[];
   CUR={o:'',r:'',t:Date.now(),wordList:S.wordList};
   tm=[]; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
   prevTrick=false; trkCount=0; secretWord=''; forceIdx=0; freeForce=false;
@@ -564,7 +592,7 @@ function perform(instant=false){
 function setEditing(on){
   // The note itself does not depend on the lexicon.
   editing=on; notes.classList.toggle('editing',on);
-  if(on){ autoShift(); render() } else hidePop();
+  if(on){ autoShift(); render() } else resetKeyboardTouches();
 }
 $('#nDone').addEventListener('click',finishNote);
 function finishNote(){
@@ -629,7 +657,7 @@ notes.addEventListener('touchend',e=>{
 notes.addEventListener('touchcancel',()=>{ swipe=null; cancelHold(); if(revealing) doReveal(false) },{passive:true});
 function exitToSettings(){
   if(deferInput(exitToSettings))return;
-  active.clear(); clearTimeout(delTimer); hidePop(); cancelHold(); if(revealing) doReveal(false);
+  resetKeyboardTouches(); cancelHold(); if(revealing) doReveal(false);
   if(editing) entryUpdate();
   setEditing(false); show('settings');
 }

@@ -3,17 +3,13 @@
 const PT_ROWS=['qwertyuiop','asdfghjklç','zxcvbnm'];
 const PT_ALPHA='abcdefghijklmnopqrstuvwxyzç';
 const DCONS='bcdfghjklmnpqrstvwxyz';
-const SHORT=new Set('a à o e é de da do em eu tu me te se um as os ao ou no na nós já só só se si há'.split(' '));
 const _strip=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
 const norm=s=>String(s).normalize('NFC').toLocaleLowerCase('pt-BR');
 function matchCase(src,rep){if(!src||!rep)return rep;if(src.length>1&&src===src.toUpperCase())return rep.toUpperCase();return src[0]===src[0].toUpperCase()?rep[0].toUpperCase()+rep.slice(1):rep;}
-let DICT=[],RANK=new Map(),FOLD=new Map(),BYLEN=new Map(),BANK=new Map(),PREFIX=new Map(),ready=false;
-const KP=new Map();PT_ROWS.forEach((r,y)=>[...r].forEach((c,x)=>KP.set(c,[x+[0,.45,1.45][y],y])));
-const NEAR=new Uint8Array(128*128);for(const [a,x] of KP)for(const [b,y] of KP)if(a!==b&&a.charCodeAt(0)<128&&b.charCodeAt(0)<128&&Math.hypot(x[0]-y[0],x[1]-y[1])<1.25)NEAR[(a.charCodeAt(0)<<7)+b.charCodeAt(0)]=1;
-function isNear(a,b){return !!NEAR[(a.charCodeAt(0)<<7)+b.charCodeAt(0)];}
+let DICT=[],RANK=new Map(),BANK=new Map(),PREFIX=new Map(),ready=false;
 async function loadDictionary(raw){
  const list=raw.replace(/^\uFEFF/,'').split(/\r?\n/);
- ready=false;DICT=[];RANK.clear();FOLD.clear();BYLEN.clear();BANK.clear();PREFIX.clear();cache.clear();
+ ready=false;DICT=[];RANK.clear();BANK.clear();PREFIX.clear();
  let started=performance.now(), processed=0;
  for(const line of list){
   // Yield short slices so painting and keyboard events can run during indexing.
@@ -21,35 +17,87 @@ async function loadDictionary(raw){
   const w=line.normalize('NFC').toLowerCase();
   if(!w||RANK.has(w))continue;
   const i=DICT.length;DICT.push(w);RANK.set(w,i);
-  const f=/^[a-z]+$/.test(w)?w:w.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();if(!FOLD.has(f))FOLD.set(f,w);
+  const f=/^[a-z]+$/.test(w)?w:w.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   if(!/^\p{L}+$/u.test(w))continue;
-  const k=f.length+':'+f[0], bk=BYLEN.get(k)||[];bk.push([f,w,i]);BYLEN.set(k,bk);
   if(w.length>=2){const b=BANK.get(w.length+':'+w[0])||[];b.push(w);BANK.set(w.length+':'+w[0],b);}
   for(let l=1;l<=Math.min(7,f.length);l++){const p=f.slice(0,l),a=PREFIX.get(p);if(!a)PREFIX.set(p,[w]);else if(a.length<4)a.push(w);}
  }
  ready=true;return DICT.length;
 }
-function exact(w){return RANK.has(norm(w))?norm(w):FOLD.get(_strip(w));}
-const known=w=>!!exact(w);
-const cache=new Map();
-function typoCost(t,c,cap){const n=t.length,m=c.length;if(Math.abs(n-m)*.5>cap)return 99;
- const ac=Array.from(t,x=>x.charCodeAt(0)),bc=Array.from(c,x=>x.charCodeAt(0));let p2=new Int16Array(m+1),p=new Int16Array(m+1),q=new Int16Array(m+1);for(let j=0;j<=m;j++)p[j]=j*16;
- for(let i=1;i<=n;i++){const ti=ac[i-1],tp=ac[i-2]||0,nearBase=ti<<7;const ic=ti===tp||NEAR[nearBase+tp]?10:20;q[0]=p[0]+ic;let min=q[0];
- for(let j=1;j<=m;j++){const cj=bc[j-1],nr=NEAR[nearBase+cj];let v=p[j-1]+(ti===cj?0:nr?9:20),ins=p[j]+(nr||ic<20?10:20),del=q[j-1]+16;if(ins<v)v=ins;if(del<v)v=del;if(i>1&&j>1&&ti===bc[j-2]&&tp===cj){const tr=p2[j-2]+11;if(tr<v)v=tr}q[j]=v;if(v<min)min=v;}
- if(min>cap*20)return 99;const tmp=p2;p2=p;p=q;q=tmp;
- }return p[m]/20;}
-function guesses(word){const t=_strip(word);if(t.length<2||t.length>35)return [];if(cache.has(t))return cache.get(t).map(([w,c])=>[matchCase(word,w),c]);
- const cap=Math.min(2.6,.8+t.length*.23),found=[],firsts=new Set([t[0],t[1]]);for(const k of KP.keys())if(isNear(t[0],k))firsts.add(k);
- for(let l=Math.max(2,t.length-2);l<=t.length+2;l++)for(const k of firsts)for(const [f,w,i] of BYLEN.get(l+':'+k)||[]){const cost=typoCost(t,f,cap);if(cost>cap)continue;const score=cost+.022*Math.log2(i+2)+.08*Math.abs(l-t.length);found.push([score,w,cost]);}
- found.sort((a,b)=>a[0]-b[0]);const out=[];const seen=new Set();for(const [,w,c] of found){const f=_strip(w);if(seen.has(f))continue;seen.add(f);out.push([w,c]);if(out.length===3)break;}
- if(cache.size>500)cache.clear();cache.set(t,out);return out.map(([w,c])=>[matchCase(word,w),c]);}
-function segment(w){const s=_strip(w),n=s.length;if(n<5||n>80)return null;const best=Array(n+1).fill(Infinity),path=Array(n+1).fill(null);best[0]=0;path[0]=[];
- for(let i=1;i<=n;i++)for(let j=Math.max(0,i-30);j<i;j++){if(!path[j]||path[j].length>=5)continue;const f=s.slice(j,i),v=FOLD.get(f);if(!v||(f.length<=2&&!SHORT.has(v)))continue;const rank=RANK.get(v);const c=best[j]+5+Math.log2(rank+30)*.35;if(c<best[i]){best[i]=c;path[i]=[...path[j],v];}}
- return path[n]&&path[n].length>1?path[n].join(' '):null;}
-function options(w){const v=exact(w);if(v)return [matchCase(w,v)];const s=segment(w),g=guesses(w),out=[];if(g[0]&&g[0][1]<=.9)out.push(g[0][0]);if(s)out.push(matchCase(w,s));for(const [x] of g)if(!out.includes(x))out.push(x);return out.length?out.slice(0,3):[w];}
-function reading(raw){const toks=String(raw).normalize('NFC').split(/\s+/).map(t=>t.replace(/^\P{L}+|\P{L}+$/gu,'')).filter(Boolean),merged=[];
- if(!toks.length)return {alts:[String(raw)]};for(let i=0;i<toks.length;i++){const a=toks[i],b=toks[i+1];if(b&&!(known(a)&&known(b))&&known(a+b)){merged.push(a+b);i++;}else merged.push(a);}
- return {alts:merged.length===1?options(merged[0]):[merged.map(w=>options(w)[0]).join(' ')]};}
+/* Secret reading: independent of the ordinary dictionary and its loading.
+   PT_ROWS mirrors the visible keyboard: the first two rows have ten keys,
+   the third is centered (starts 1.5 columns to the right). */
+const KEY_POS=new Map();
+PT_ROWS.forEach((r,y)=>[...r].forEach((c,x)=>KEY_POS.set(c,[x+(y===2?1.5:0),y])));
+const CATEGORY_INDEX=new Map();
+const normalizeCategory=id=>Object.prototype.hasOwnProperty.call(CATEGORY_DATA,id)?id:'names';
+const normalizePhrase=s=>norm(s).trim().replace(/\s+/gu,' ');
+const compact=s=>s.replace(/\s+/gu,'');
+function physicalKey(c){return c==='ç'?c:_strip(c)}
+function adjacentCost(a,b){
+  // Accents/cedilla are orthographic equivalents, not distant typos.
+  if(_strip(a)===_strip(b))return 0;
+  const x=KEY_POS.get(physicalKey(a)),y=KEY_POS.get(physicalKey(b));
+  if(!x||!y)return Infinity;
+  const dx=x[0]-y[0],dy=x[1]-y[1],d=dx*dx+dy*dy;
+  // Only the immediately surrounding keys, including diagonals.
+  return d<=2?d:Infinity;
+}
+for(const [id,rows] of Object.entries(CATEGORY_DATA)){
+  const exact=new Map(),folded=new Map(),lengths=new Map();
+  for(const [word,score] of rows){
+    const text=normalizePhrase(word),joined=compact(text),fold=_strip(joined);
+    const entry={word:text,joined,fold,score};
+    exact.set(text,entry);
+    if(!folded.has(fold))folded.set(fold,[]);
+    folded.get(fold).push(entry);
+    const len=joined.length;
+    if(!lengths.has(len))lengths.set(len,[]);
+    lengths.get(len).push(entry);
+  }
+  CATEGORY_INDEX.set(id,{exact,folded,lengths});
+}
+function reading(raw,category='names'){
+  const original=String(raw);
+  const phrase=normalizePhrase(original);
+  // Ignore surrounding punctuation; do not invent a reading for numbers,
+  // symbols or sentences that have no compatible entry in the selected list.
+  const stripped=phrase.replace(/^\P{L}+|\P{L}+$/gu,'');
+  if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {alts:[original]};
+  const idx=CATEGORY_INDEX.get(normalizeCategory(category));
+  const hit=idx.exact.get(stripped);
+  if(hit)return {alts:[matchCase(original,hit.word)]};
+  const joined=compact(stripped),fold=_strip(joined);
+  const equivalent=idx.folded.get(fold);
+  if(equivalent?.length){
+    // An exact spelling without spaces outranks accent-folded equivalents.
+    const ordered=[...equivalent].sort((a,b)=>
+      Number(b.joined===joined)-Number(a.joined===joined)||b.score-a.score);
+    return {alts:[matchCase(original,ordered[0].word)]};
+  }
+  const candidates=[];
+  // Same number of letters: every nonmatching letter must be a real neighbor.
+  // No insertion/deletion trick can turn A into a distant O.
+  for(const entry of idx.lengths.get(joined.length)||[]){
+    let changes=0,distance=0,valid=true;
+    for(let i=0;i<joined.length;i++){
+      const cost=adjacentCost(joined[i],entry.joined[i]);
+      if(!Number.isFinite(cost)){valid=false;break}
+      if(cost){changes++;distance+=cost}
+    }
+    if(valid)candidates.push({entry,changes,distance});
+  }
+  // The number of mistaken keys is the main criterion; scores order equally
+  // plausible candidates, and physical distance resolves equal scores.
+  candidates.sort((a,b)=>a.changes-b.changes||b.entry.score-a.entry.score||a.distance-b.distance||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
+  const alts=[],seen=new Set();
+  for(const {entry} of candidates){
+    if(seen.has(entry.fold))continue;
+    seen.add(entry.fold);alts.push(matchCase(original,entry.word));
+    if(alts.length===3)break;
+  }
+  return {alts:alts.length?alts:[original]};
+}
 let recentReps=[];
 function pickReplacement(word,keepFirst){const w=norm(word),L=w.length,f=_strip(w);if(L<2||!/^\p{L}+$/u.test(w))return null;const first=w[0],all=[];
  for(const [k,v] of BANK){const sep=k.indexOf(':');if(+k.slice(0,sep)!==L)continue;const same=k.slice(sep+1)===first;if(keepFirst!==same)continue;all.push(...v.slice(0,1000));}

@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.9';
+const VERSION='1.0.10';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -19,6 +19,7 @@ const notHap=e=>e.target.classList&&e.target.classList.contains('hap-sw');
 /* root colour: WebKit samples it for the status bar area */
 function setRoot(c){
   document.documentElement.style.backgroundColor=c;
+  document.body.style.backgroundColor=c;
   $('#sampler').style.backgroundColor=c;
   document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',c));
 }

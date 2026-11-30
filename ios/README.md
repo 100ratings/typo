@@ -2,7 +2,7 @@
 
 This branch adds an independent iOS ARM64 wrapper around the unchanged Notɑs 1.0.23 web app; the public PWA on main is not modified.
 
-- Bundle identifier: com.demianmax.notas
+- Bundle identifier: com.demianmax.typo
 - Portrait only, iPhone iOS 16+
 - WKWebView, local bundled resources and a persistent per-installation origin
 - Native selection feedback for keyboard presses and suggestions, light feedback for test/reveal

@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.5';
+const VERSION='1.0.6';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -16,7 +16,30 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
 const mqDark=matchMedia('(prefers-color-scheme: dark)');const isDark=()=>mqDark.matches;
 const notHap=e=>e.target.classList&&e.target.classList.contains('hap-sw');
-function fitHeight(){} // CSS 100dvh / Safe Areas, no screen-height heuristic.
+// Match the original TYPO's full-screen geometry, including previously installed
+// iOS PWAs whose opaque status bar still places the web view below the screen top.
+const safeProbe=document.createElement('div');
+safeProbe.style.cssText='position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
+document.body.appendChild(safeProbe);
+function fitHeight(){
+  const safeTop=parseFloat(getComputedStyle(safeProbe).paddingTop)||0;
+  const standalone=navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
+  const ios=navigator.standalone===true || /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const missingTop=Math.max(0,screen.height-window.innerHeight);
+  const pushedDown=ios && standalone && safeTop<8 && missingTop>30;
+  const root=document.documentElement, ov=$('#launchOv');
+  if(pushedDown){
+    root.style.setProperty('--appH',window.innerHeight+'px');
+    root.style.setProperty('--launch-offset',missingTop+'px');
+  }else{
+    root.style.removeProperty('--appH');
+    root.style.removeProperty('--launch-offset');
+  }
+  ov.classList.toggle('legacy-opaque',pushedDown);
+}
+fitHeight();
+addEventListener('resize',fitHeight);
+addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 function setRoot(c){document.documentElement.style.backgroundColor=c;document.body.style.backgroundColor=c;$('#sampler').style.backgroundColor=c;document.querySelector('meta[name=theme-color]').content=c;}
 function screenColor(id){return id==='settings'||id==='tutorial'?(isDark()?'#000000':'#f2f2f7'):(isDark()?'#000000':'#ffffff')}
 let current='home';
@@ -59,7 +82,7 @@ function renderLaunch(){
            : 'Importe uma captura da tela de início do aparelho usado na apresentação.');
 }
 
-function showLaunch(){ const ov=$('#launchOv'); ov.style.backgroundImage='url("'+HOMEIMG+'")'; ov.classList.remove('opening'); ov.classList.add('show'); ov.onpointerdown=onLaunchTap; }
+function showLaunch(){ fitHeight(); const ov=$('#launchOv'); ov.style.backgroundImage='url("'+HOMEIMG+'")'; ov.classList.remove('opening'); ov.classList.add('show'); ov.onpointerdown=onLaunchTap; }
 function onLaunchTap(e){ e.preventDefault(); const ov=$('#launchOv'); ov.onpointerdown=null;
   const ox=(e.clientX/window.innerWidth*100), oy=(e.clientY/window.innerHeight*100);
   perform();

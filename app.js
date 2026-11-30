@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.14';
+const VERSION='1.0.15';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -41,7 +41,7 @@ function fitHeight(){
 fitHeight(); addEventListener('resize',fitHeight); addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 
 function screenColor(id){return id==='settings'||id==='tutorial'?(isDark()?'#000000':'#f2f2f7'):(isDark()?'#000000':'#ffffff')}
-let current='home';
+let current='boot';
 function show(id){current=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));setRoot(screenColor(id));if(id==='settings')renderSettings();}
 mqDark.addEventListener&&mqDark.addEventListener('change',()=>{applyNotesTheme();setRoot(screenColor(current))});
 $('#perform').addEventListener('click',e=>{if(notHap(e)||!ready)return;startPerform()});
@@ -510,7 +510,7 @@ function fmtDate(d){
   return ds+' às '+ts;
 }
 let noteDate='';
-function perform(){
+function perform(instant=false){
   CUR={o:'',r:'',t:Date.now()};
   tm=[]; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
   prevTrick=false; trkCount=0; secretWord=''; forceIdx=0; freeForce=false;
@@ -521,9 +521,14 @@ function perform(){
     : fmtDate(new Date());
   $('#nDate').textContent=noteDate; const ne=$('#nEdited'); if(ne) ne.textContent=noteDate;
   applyNotesTheme();
-  notes.classList.add('noanim'); notes.classList.remove('editing');
+  notes.classList.add('noanim');
+  // On a real launch, the first rendered frame is already the editing state.
+  editing=instant; notes.classList.toggle('editing',instant);
   show('notes'); fitHeight(); syncPoolHaptics(); buildQT(); buildKB(); scroller.scrollTop=0; render();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{ notes.classList.remove('noanim'); setEditing(true) }));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    notes.classList.remove('noanim');
+    if(!instant) setEditing(true);
+  }));
 }
 function setEditing(on){
   if(on&&!ready) return; // waits for the dictionary on a direct launch
@@ -680,11 +685,27 @@ let walkIdx=0;function closeWalk(){const e=$('#walkOv');if(e)e.remove();LS.set('
 function showWalk(){walkIdx=0;walkRender()}
 function walkRender(){let el=$('#walkOv');if(!el){el=document.createElement('div');el.id='walkOv';el.className='ov show';document.body.appendChild(el)}const [title,desc]=WALK[walkIdx];el.innerHTML=`<div class="ovwrap ovcard" style="margin:auto 0"><div class="ovtitle">${title}</div><div class="ovsub">${desc}</div><div class="ovdots">${WALK.map((_,i)=>`<i class="${i===walkIdx?'on':i<walkIdx?'done':''}"></i>`).join('')}</div></div><div class="ovrow"><button class="ovlink" data-w="back">${walkIdx?'Voltar':'Pular'}</button><button class="ovbtn" data-w="next" style="flex:1">${walkIdx===WALK.length-1?'Começar':'Próximo'}</button></div>`;el.onclick=e=>{let b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='back'){if(!walkIdx)closeWalk();else{walkIdx--;walkRender()}}else if(walkIdx===WALK.length-1)closeWalk();else{walkIdx++;walkRender()}}}
 $('#walkStart').addEventListener('click',e=>{if(!notHap(e)){show('home');showWalk()}});
+// Let WebKit lay out the real viewport before painting the first note.
+// The background remains the system theme, without showing unfinished controls.
+function waitLaunchViewport(){
+  return new Promise(resolve=>{
+    const started=performance.now();
+    let frames=0;
+    function frame(){
+      fitHeight();
+      const safeTop=probe.offsetHeight-parseFloat(getComputedStyle(probe).paddingBottom||0);
+      const iosStandalone=navigator.standalone===true;
+      const opaqueBar=screen.height-window.innerHeight>30;
+      if(++frames>=2&&(!iosStandalone||safeTop>=8||opaqueBar||performance.now()-started>=300)) resolve();
+      else requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
 async function init(){
-  // Real launches go directly to the blank note; the old menu is still
-  // reachable from the existing long-press back gesture.
+  // Keep every screen hidden until the complete note is ready.
   applyNotesTheme();
-  show('notes');
+  setRoot(screenColor('notes'));
   checkUpdates(true);
   try{
     const r=await fetch('./dictionary.txt?v='+VERSION);
@@ -693,11 +714,12 @@ async function init(){
     if(count===0) throw Error('Dicionário vazio');
     $('#perform').setAttribute('aria-disabled','false');
     $('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;
-    if(current==='notes'&&!updateReloading) perform();
+    await waitLaunchViewport();
+    if(current==='boot'&&!updateReloading) perform(true);
   }catch(err){
     $('#perform').title='Não foi possível carregar o dicionário';
     $('#perform').textContent='Dicionário indisponível';
-    if(current==='notes'&&!updateReloading) show('home');
+    if(current==='boot'&&!updateReloading) show('home');
     console.error(err);
   }
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){

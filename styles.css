@@ -315,3 +315,8 @@ html,body,#settings,#tutorial,#scroller,.ov{touch-action:pan-y}
 #notes.android #nDone{display:flex}#notes.android .nav{display:flex}.navA{display:none!important}#notes.android .nav{height:48px}
 #notes #kbfoot{padding-left:max(26px,env(safe-area-inset-left));padding-right:max(26px,env(safe-area-inset-right))}
 @media(max-height:510px){#home .typoHero{width:75px}#perform{margin-top:20px}.brandFoot{font-size:9px;bottom:calc(env(safe-area-inset-bottom) + 6px)}#notes #qt{height:28px}#notes #fmt{display:none}#notes #scroller{padding-top:calc(env(safe-area-inset-top) + 52px)}}
+
+/* Shared configuration controls respect hidden even in flex rows. */
+#settings [hidden]{display:none!important}
+#settings #presetField{text-align:left;width:100%;min-height:38px}
+#settings #presetStatus:empty{display:none}

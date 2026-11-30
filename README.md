@@ -76,3 +76,24 @@ toques sobrepostos, repetição e desativação da resposta tátil. Esses testes
 verificam o software e os controles, não a vibração física do Taptic Engine.
 A disponibilidade e a intensidade continuam sujeitas ao iOS e ao dispositivo.
 O motor de identificação, as listas e os dados locais não foram alterados.
+
+## Navegação e compartilhamento (v1.0.21)
+
+O app abre diretamente uma nota pronta para digitar. O gesto de dois dedos para
+baixo e a pressão longa na seta do editor abrem Configurações; a seta Notas
+retorna à edição. O tutorial continua disponível nas Configurações. O modo de
+abertura com uma captura personalizada continua acessível por Abrir pela imagem.
+
+A seção Compartilhar configuração gera um link que contém uma cópia dos 23
+ajustes atuais, em um fragmento de URL com formato versionado. A importação
+valida os valores, aplica e salva as preferências locais; não inclui histórico,
+capturas, imagens, texto da nota nem dados do armazenamento. O link não é
+sincronizado com alterações posteriores. A opção Importar configuração permite
+colar o link diretamente no PWA instalado. No iOS, ao importar no navegador,
+um cookie temporário (24 horas, restrito ao caminho do app) também permite
+transferir as preferências para uma nova instalação em versões compatíveis.
+O cookie é descartado na instalação após a leitura; preferências já existentes
+no PWA não são sobrescritas pelo cookie.
+
+`node tests/presets.test.js` verifica 5.000 combinações de preferências,
+links inválidos, migração simulada para o PWA e preservação de dados locais.

@@ -1,10 +1,75 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.20';
+const VERSION='1.0.21';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
-const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
+/* ===== Shared configuration: explicit, versioned allowlist, never captured data ===== */
+const PRESET_DEFAULTS=Object.freeze({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'});
+const PRESET_ENUMS=Object.freeze({platform:['ios','android'],noteStart:['title','heading','subheading','body'],wordList:['names','animals','objects','countries'],trig:['always','pause','line'],armS:['5','10','15','20'],relS:['5','10','15','20'],line:['1','2','3','4','5'],fx:['space','letter'],nb:['left','right','either','random'],region:['uk','us'],clock:['12','24'],hold:['450','700','1100'],kbRaise:['0','20','40','60']});
+function validPresetValue(k,v){return typeof PRESET_DEFAULTS[k]==='boolean'?typeof v==='boolean':PRESET_ENUMS[k].includes(v)}
+function presetSnapshot(source,strict=false){
+  if(!source||typeof source!=='object'||Array.isArray(source))return null;
+  const out={};
+  for(const k of Object.keys(PRESET_DEFAULTS)){
+    const valid=Object.prototype.hasOwnProperty.call(source,k)&&validPresetValue(k,source[k]);
+    if(strict&&!valid)return null;
+    out[k]=valid?source[k]:PRESET_DEFAULTS[k];
+  }
+  if(out.twoPp&&out.trig==='always')out.trig='line';
+  return out;
+}
+function encodePreset(source){return btoa(JSON.stringify({v:1,s:presetSnapshot(source)})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function decodePreset(token){
+  if(typeof token!=='string'||token.length>2048||!/^[A-Za-z0-9_-]+$/.test(token))return null;
+  try{
+    const raw=JSON.parse(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-token.length%4)%4)));
+    return raw&&raw.v===1?presetSnapshot(raw.s,true):null;
+  }catch(_){return null}
+}
+function makePresetLink(source,base=location.href){const u=new URL('./',base);u.searchParams.set('v',VERSION);u.hash='config='+encodePreset(source);return u.href}
+function presetFromLink(value,base=location.href){
+  try{
+    const u=new URL(value.trim()), root=new URL('./',base);
+    if(u.origin!==root.origin||(u.pathname!==root.pathname&&u.pathname!==root.pathname+'index.html')||!u.hash.startsWith('#config='))return null;
+    return decodePreset(u.hash.slice(8));
+  }catch(_){return null}
+}
+const storedSettings=LS.get('typo.settings',null);
+const S=Object.assign({},PRESET_DEFAULTS,storedSettings||{});
 S.wordList=normalizeCategory(S.wordList);
 const saveS=()=>LS.set('typo.settings',S);
+let presetStatus='';
+const presetStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const presetIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const presetCookieName='notas_install_config';
+function presetCookie(value,age){
+  try{document.cookie=presetCookieName+'='+value+'; Max-Age='+age+'; Path='+new URL('./',location.href).pathname+'; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch(_){}
+}
+function readInstallPreset(){
+  try{return decodePreset((document.cookie.split('; ').find(c=>c.startsWith(presetCookieName+'='))||'').slice(presetCookieName.length+1))}catch(_){return null}
+}
+function applyPreset(value){
+  Object.assign(S,value);saveS();
+  const saved=LS.get('typo.settings',null);
+  const persisted=!!saved&&Object.keys(PRESET_DEFAULTS).every(k=>saved[k]===S[k]);
+  if(persisted&&presetIOS()&&!presetStandalone())presetCookie(encodePreset(S),86400);
+  if(!persisted)presetStatus='Configuração aplicada nesta sessão, mas não foi possível salvá-la neste aparelho';
+  else presetStatus='Configuração importada e salva neste aparelho';
+  return persisted;
+}
+(function restorePreset(){
+  if(location.hash.startsWith('#config=')){
+    const value=presetFromLink(location.href);
+    if(!value){presetStatus='Link de configuração inválido ou incompatível';return}
+    if(applyPreset(value))try{const u=new URL(location.href);u.hash='';history.replaceState(history.state,'',u.href)}catch(_){}
+  }else if(presetStandalone()&&presetIOS()){
+    const value=readInstallPreset();
+    if(value&&!storedSettings)applyPreset(value);
+    if(value)presetCookie('',0);
+  }
+})();
+// A link opened in an already-active tab may change only the hash.
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#config='))location.reload()});
+/* ===== End shared configuration ===== */
 const NOTE_START_CLASSES=Object.freeze({title:'t',heading:'heading',subheading:'b subheading',body:'b'});
 const noteStartStyle=()=>Object.prototype.hasOwnProperty.call(NOTE_START_CLASSES,S.noteStart)?S.noteStart:'title';
 
@@ -56,10 +121,9 @@ function fitHeight(){
 fitHeight(); addEventListener('resize',fitHeight); addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 
 function screenColor(id){return id==='settings'||id==='tutorial'?(isDark()?'#000000':'#f2f2f7'):(isDark()?'#000000':'#ffffff')}
-let current='boot';
+let current='boot',dictionaryFailed=false;
 function show(id){current=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));setRoot(screenColor(id));if(id==='settings')renderSettings();}
 mqDark.addEventListener&&mqDark.addEventListener('change',()=>{applyNotesTheme();setRoot(screenColor(current))});
-$('#perform').addEventListener('click',e=>{if(notHap(e)||!ready)return;startPerform()});
 /* ===== Launch mode: fake home screen that zooms into the note ===== */
 let HOMEIMG=null;
 const idbKV=(()=>{ let dbp;
@@ -72,7 +136,7 @@ const idbKV=(()=>{ let dbp;
 })();
 idbKV.get('home').then(v=>{ HOMEIMG=v||null; if(current==='settings') renderLaunch(); }).catch(()=>{});
 
-function startPerform(){ if(S.launch && HOMEIMG){ showLaunch(); } else { perform(); } }
+function startPerform(){ if(dictionaryFailed)return; if(S.launch && HOMEIMG){ showLaunch(); } else { perform(true); } }
 
 function readImageFile(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
 
@@ -90,8 +154,9 @@ function renderLaunch(){
   const tr=$('#homeThumbRow'); if(tr) tr.style.display=has?'':'none';
   const rm=$('#homeRemove'); if(rm) rm.style.display=has?'':'none';
   const up=$('#homeUpT'); if(up) up.textContent=has?'Substituir tela de início':'Importar tela de início';
-  const f=$('#launchFoot'); if(f) f.textContent = !S.launch ? 'Desativado. Apresentar abre a nota diretamente.'
-    : (has ? 'Apresentar abre primeiro a imagem da tela de início. Toque para entrar na nota.'
+  $('#launchPresentation').hidden=!(S.launch&&has&&!dictionaryFailed);
+  const f=$('#launchFoot'); if(f) f.textContent = !S.launch ? 'Desativado. A nota abre diretamente.'
+    : (has ? 'Use Abrir pela imagem para apresentar com sua captura da tela de início. Toque na imagem para entrar na nota.'
            : 'Importe uma captura da tela de início do aparelho usado na apresentação.');
 }
 
@@ -104,10 +169,32 @@ function onLaunchTap(e){ e.preventDefault(); const ov=$('#launchOv'); ov.onpoint
   setTimeout(()=>{ ov.classList.remove('show','opening'); ov.style.backgroundImage=''; n.classList.remove('zoomwrap'); n.style.transformOrigin=''; n.style.transform=''; }, 480);
 }
 
-$('#toSettings').addEventListener('click',e=>{if(!notHap(e))show('settings')});
 $('#toTutorial').addEventListener('click',e=>{if(!notHap(e))show('tutorial')});
-$('#tutBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
-$('#setBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
+$('#tutBack').addEventListener('click',e=>{if(!notHap(e))show('settings')});
+$('#setBack').addEventListener('click',e=>{if(!notHap(e)&&!dictionaryFailed)perform(true)});
+$('#launchPresentation').addEventListener('click',()=>{if(S.launch&&HOMEIMG)startPerform()});
+$('#dictionaryRetry').addEventListener('click',()=>location.reload());
+function renderPresetStatus(){$('#presetStatus').textContent=presetStatus}
+function presetFeedback(message){presetStatus=message;renderPresetStatus()}
+function showPresetField(link=''){
+  $('#presetFieldRow').hidden=false;$('#presetApply').hidden=!!link;
+  const field=$('#presetField');field.readOnly=!!link;field.value=link;field.focus();if(link)field.select();
+}
+async function copyPreset(link){
+  try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(link);presetFeedback('Link copiado')}catch(_){showPresetField(link);presetFeedback('Copie o link selecionado')}
+}
+$('#presetCopy').addEventListener('click',()=>copyPreset(makePresetLink(S)));
+$('#presetShare').addEventListener('click',async()=>{
+  const link=makePresetLink(S);
+  if(!navigator.share){await copyPreset(link);return}
+  try{await navigator.share({title:'Notɑs',url:link});presetFeedback('Configuração pronta para compartilhar')}catch(e){if(e.name!=='AbortError')await copyPreset(link)}
+});
+$('#presetImport').addEventListener('click',()=>{showPresetField();presetFeedback('Cole o link de configuração recebido')});
+$('#presetApply').addEventListener('click',()=>{
+  const value=presetFromLink($('#presetField').value);
+  if(!value){presetFeedback('Link de configuração inválido ou incompatível');return}
+  applyPreset(value);$('#presetField').value='';$('#presetFieldRow').hidden=true;$('#presetApply').hidden=true;renderSettings();
+});
 function renderSettings(){
  document.querySelectorAll('input[name="wordList"]').forEach(r=>{r.checked=r.value===S.wordList});
  document.querySelectorAll('input[name="noteStart"]').forEach(r=>{r.checked=r.value===noteStartStyle()});
@@ -120,7 +207,7 @@ function renderSettings(){
  $('#twoFoot').textContent=!S.twoPp?'O participante A digita normalmente; pressione e segure a nota para revelar.':S.twoFree?'B apaga a nota e digita livremente; a palavra de A aparece.':S.twoCont?'B continua nas próximas linhas; na linha do efeito aparece a palavra de A.':'B apaga a nota e repete a sequência; no momento do efeito aparece a palavra de A.';
  $('#rowArm').classList.toggle('hide',S.trig!=='pause');$('#rowRel').classList.toggle('hide',S.trig!=='pause');$('#rowLine').classList.toggle('hide',S.trig!=='line');$('#rowKbRaise').classList.toggle('hide',S.platform!=='android');
  $('#trigFoot').textContent=S.trig==='always'?'O efeito fica ativo sempre.':S.trig==='pause'?`A digitação começa normalmente. Após ${S.armS} segundos de pausa, o efeito é ativado. Outra pausa de ${S.relS} segundos encerra o efeito.`:`O efeito acontece na linha ${S.line}. As demais linhas funcionam normalmente.`;
- renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
+ renderPresetStatus();$('#dictionaryError').hidden=!dictionaryFailed;renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
  list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=reading(c.o,c.wordList||S.wordList);const alts=rd.alts.slice(1);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(rd.alts[0]||'Sem correspondência')}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
 }
 document.querySelectorAll('input[name="wordList"]').forEach(r=>r.addEventListener('change',()=>{
@@ -612,7 +699,7 @@ $('#nNew').addEventListener('click',()=>{
   setEditing(true);
 });
 
-function leaveNote(){if(deferInput(leaveNote))return;entryUpdate();setEditing(false);show('home')}
+function leaveNote(){if(deferInput(leaveNote))return;entryUpdate();exitToSettings()}
 
 /* back button: a tap only animates, holding it exits */
 let backT=null;
@@ -743,14 +830,14 @@ let remoteVersion=null,updateReloading=false;
 function compareVersions(a,b){const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x>y)return 1;if(x<y)return -1}return 0}
 function updateVersionUI(status){$('#versionText').textContent='v'+VERSION;const newer=!!remoteVersion&&compareVersions(remoteVersion,VERSION)>0;$('#updateBtn').disabled=!newer;$('#updateState').textContent=status||(newer?'Nova versão disponível':'Atualizado');}
 async function checkUpdates(autoApply=false){updateVersionUI('Verificando…');try{const res=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(typeof data.version!=='string'||!/^\d+\.\d+\.\d+$/.test(data.version))throw Error('Versão inválida');remoteVersion=data.version;updateVersionUI();if(autoApply&&compareVersions(remoteVersion,VERSION)>0&&new URL(location.href).searchParams.get('v')!==remoteVersion)updateApp();}catch(_){updateVersionUI('Não foi possível verificar')}}
-function updateApp(){if(updateReloading||!remoteVersion||compareVersions(remoteVersion,VERSION)<=0)return;updateReloading=true;const url=new URL('./',location.href);url.searchParams.set('v',remoteVersion);url.searchParams.set('t',String(Date.now()));location.replace(url.href)}
+function updateApp(){if(updateReloading||!remoteVersion||compareVersions(remoteVersion,VERSION)<=0)return;updateReloading=true;const url=new URL('./',location.href);url.searchParams.set('v',remoteVersion);url.searchParams.set('t',String(Date.now()));if(location.hash.startsWith('#config='))url.hash=location.hash;location.replace(url.href)}
 $('#checkUpdatesBtn').addEventListener('click',()=>checkUpdates(false));$('#updateBtn').addEventListener('click',updateApp);
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const WALK=[['Bem-vindo ao TYPO','Uma maneira de revelar a palavra que alguém tentou digitar.'],['Adicione à tela de início','Instale o aplicativo pelo Safari ou pelo menu do navegador Android.'],['Configure o efeito','Abra Configurações e escolha como e quando a palavra será alterada.'],['Apresente','Toque em Apresentar e deixe o participante digitar uma palavra.'],['Revele a palavra','Pressione e segure a nota para revelar a palavra no lugar da data; solte para esconder.']];
+const WALK=[['Bem-vindo ao TYPO','Uma maneira de revelar a palavra que alguém tentou digitar.'],['Adicione à tela de início','Instale o aplicativo pelo Safari ou pelo menu do navegador Android.'],['Configure o efeito','Abra Configurações e escolha como e quando a palavra será alterada.'],['Apresente','Volte às Notas e deixe o participante digitar uma palavra.'],['Revele a palavra','Pressione e segure a nota para revelar a palavra no lugar da data; solte para esconder.']];
 let walkIdx=0;function closeWalk(){const e=$('#walkOv');if(e)e.remove();LS.set('typo.walk',true)}
 function showWalk(){walkIdx=0;walkRender()}
 function walkRender(){let el=$('#walkOv');if(!el){el=document.createElement('div');el.id='walkOv';el.className='ov show';document.body.appendChild(el)}const [title,desc]=WALK[walkIdx];el.innerHTML=`<div class="ovwrap ovcard" style="margin:auto 0"><div class="ovtitle">${title}</div><div class="ovsub">${desc}</div><div class="ovdots">${WALK.map((_,i)=>`<i class="${i===walkIdx?'on':i<walkIdx?'done':''}"></i>`).join('')}</div></div><div class="ovrow"><button class="ovlink" data-w="back">${walkIdx?'Voltar':'Pular'}</button><button class="ovbtn" data-w="next" style="flex:1">${walkIdx===WALK.length-1?'Começar':'Próximo'}</button></div>`;el.onclick=e=>{let b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='back'){if(!walkIdx)closeWalk();else{walkIdx--;walkRender()}}else if(walkIdx===WALK.length-1)closeWalk();else{walkIdx++;walkRender()}}}
-$('#walkStart').addEventListener('click',e=>{if(!notHap(e)){show('home');showWalk()}});
+$('#walkStart').addEventListener('click',e=>{if(!notHap(e))showWalk()});
 // Let WebKit lay out the real viewport before painting the first note.
 // The background remains the system theme, without showing unfinished controls.
 function waitLaunchViewport(){
@@ -787,8 +874,6 @@ async function init(){
   try{
     const count=await loadDictionary(await dictRequest);
     if(count===0)throw Error('Dicionário vazio');
-    $('#perform').setAttribute('aria-disabled','false');
-    $('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;
     flushInputs();
     if(current==='notes')renderQT();
     if(current==='settings')renderSettings();
@@ -796,10 +881,10 @@ async function init(){
   }catch(err){
     ready=false;
     pendingInputs=[];
-    $('#perform').title='Não foi possível carregar o dicionário';
-    $('#perform').textContent='Dicionário indisponível';
+    dictionaryFailed=true;
     if(current==='notes')entryUpdate();
-    if((current==='boot'||current==='notes')&&!updateReloading){setEditing(false);show('home');}
+    if((current==='boot'||current==='notes')&&!updateReloading){setEditing(false);show('settings');}
+    if(current==='settings')renderSettings();
     console.error(err);
   }
   if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){

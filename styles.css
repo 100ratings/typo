@@ -111,6 +111,13 @@ label.glink{display:block;text-align:center;color:var(--hSub);font-size:14px;mar
 .row{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 16px;font-size:17px;position:relative;gap:12px}
 .row+.row:before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--sSep)}
 .row.hide{display:none}
+#noteStartLabel{text-transform:none}
+.note-start-row{cursor:pointer}
+.note-start-row input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.note-start-check{visibility:hidden;color:#007aff;font-size:22px;line-height:1;font-weight:600}
+.note-start-row input:checked+.note-start-check{visibility:visible}
+.note-start-row:has(input:focus-visible){outline:2px solid #007aff;outline-offset:-2px}
+
 .seg{display:flex;background:var(--sSeg);border-radius:9px;padding:2px;flex-shrink:0}
 .seg label{font-size:13px;padding:6px 10px;border-radius:7px;color:var(--sSegT);position:relative}
 .seg label.sel{background:var(--sSel);color:var(--sSelT);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -159,6 +166,9 @@ label.mini{font-size:15px;color:#007aff;position:relative;flex-shrink:0;padding:
 #ed{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;min-height:200px}
 #ed .t{font-size:28px;font-weight:700;line-height:34px;letter-spacing:.2px;min-height:34px}
 #ed .b{font-size:17px;line-height:22px;letter-spacing:-.2px;min-height:22px}
+#ed .heading{font-size:22px;font-weight:700;line-height:28px;letter-spacing:0;min-height:28px}
+#ed .b.subheading{font-weight:600}
+
 #ed .ac{text-decoration:underline;text-decoration-color:var(--ul);text-decoration-thickness:2px;text-underline-offset:3px;transition:text-decoration-color 1.2s}
 #ed .ac.fade{text-decoration-color:transparent}
 .caret{display:inline-block;width:2px;border-radius:1px;background:var(--accent);height:1.18em;vertical-align:-0.2em;margin:0 -1px;position:relative;z-index:1}
@@ -223,6 +233,7 @@ label.mini{font-size:15px;color:#007aff;position:relative;flex-shrink:0;padding:
 }
 #notes.android #ed .t{font-size:23px;font-weight:500;line-height:30px;letter-spacing:0}
 #notes.android #ed .b{font-size:16px;line-height:23px;letter-spacing:0}
+#notes.android #ed .heading{font-size:20px;font-weight:600;line-height:26px;min-height:26px}
 #notes.android #nDate{font-size:12px;text-align:left;margin-bottom:8px}
 #notes.android #nDone,#notes.android #fmt,#notes.android #bbar{display:none!important}
 #notes.android:not(.editing) .bbarA{display:flex;position:absolute;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),12px));height:46px;align-items:center;padding:0 6px;z-index:6;color:var(--glyph)}

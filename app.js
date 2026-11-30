@@ -1,9 +1,12 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.3';
+const VERSION='1.0.4';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
-const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
+const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
+const NOTE_START_CLASSES=Object.freeze({title:'t',heading:'heading',subheading:'b subheading',body:'b'});
+const noteStartStyle=()=>Object.prototype.hasOwnProperty.call(NOTE_START_CLASSES,S.noteStart)?S.noteStart:'title';
+
 let CAPS=LS.get('typo.captures',[]).filter(c=>c&&typeof c.o==='string');let CUR=null;
 const normSp=s=>s.replace(/\s+/g,' ').trim();
 function entryUpdate(){if(!CUR)return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>{if(c.o===raw){c.read=reading(raw);LS.set('typo.captures',CAPS)}},30);}
@@ -70,6 +73,7 @@ $('#toTutorial').addEventListener('click',e=>{if(!notHap(e))show('tutorial')});
 $('#tutBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
 $('#setBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
 function renderSettings(){
+ document.querySelectorAll('input[name="noteStart"]').forEach(r=>{r.checked=r.value===noteStartStyle()});
  document.querySelectorAll('.seg').forEach(seg=>{const key=seg.dataset.set;seg.querySelectorAll('label').forEach(l=>{if(!l.querySelector('.hap-sw'))l.insertAdjacentHTML('afterbegin',HAP);l.setAttribute('role','button');l.classList.toggle('sel',String(S[key])===l.dataset.v);})});
  document.querySelectorAll('.tog').forEach(t=>t.classList.toggle('on',!!S[t.dataset.tog]));
  $('#decoyFoot').textContent=S.decoy?'As sugestões mostram palavras falsas, sem revelar a palavra original.':'As sugestões funcionam normalmente.';
@@ -82,6 +86,9 @@ function renderSettings(){
  renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
  list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=ready?(c.read||reading(c.o)):{alts:[c.o]};const alts=rd.alts.filter(a=>a!==c.o);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(c.o)}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
 }
+document.querySelectorAll('input[name="noteStart"]').forEach(r=>r.addEventListener('change',()=>{
+ if(r.checked&&Object.prototype.hasOwnProperty.call(NOTE_START_CLASSES,r.value)){S.noteStart=r.value;saveS()}
+}));
 document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',e=>{const l=e.target.closest('label');if(!l||notHap(e))return;S[seg.dataset.set]=l.dataset.v;if(S.trig==='always'&&S.twoPp)S.trig='line';saveS();renderSettings()}));
 document.querySelectorAll('.tog').forEach(t=>t.addEventListener('click',e=>{if(notHap(e))return;S[t.dataset.tog]=!S[t.dataset.tog];if(S.twoPp&&S.trig==='always')S.trig='line';saveS();renderSettings()}));
 $('#clearCaps').addEventListener('click',e=>{if(notHap(e))return;CAPS=[];LS.set('typo.captures',CAPS);renderSettings()});
@@ -163,7 +170,7 @@ function render(){
   lines.push(buf);
   ed.innerHTML = lines.map((l,i)=>{
     const last=i===lines.length-1;
-    return `<div class="${i===0?'t':'b'}">${l}${last?'<span class="caret blink" id="caret"></span>':''}${(!l&&!last)?'<br>':''}</div>`;
+    return `<div class="${i===0?NOTE_START_CLASSES[noteStartStyle()]:'b'}">${l}${last?'<span class="caret blink" id="caret"></span>':''}${(!l&&!last)?'<br>':''}</div>`;
   }).join('');
   kickCaret(); renderQT(); updateShiftKey(); keepCaretVisible();
 }

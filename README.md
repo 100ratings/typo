@@ -23,6 +23,39 @@ Atualizar a versão em `version.json`, `app.js`, `sw.js`, `index.html` e no mani
 
 ## Identificação da palavra
 
-A escolha da lista é persistida nas configurações. Uma correspondência exata tem prioridade, incluindo grafias sem acento e palavras compostas sem espaços. Para erros, o motor aceita substituições por teclas imediatamente vizinhas e até uma letra omitida ou extra plausível, usa o número de erros e o score para ordenar até três candidatos cadastrados, e mostra Sem correspondência quando nenhum candidato existe. A digitação bruta permanece armazenada, mas não aparece como sugestão. As listas não modificam o efeito visual nem as sugestões falsas. Dados locais preservados.
+A escolha da lista é persistida nas configurações. Uma correspondência exata tem prioridade, incluindo grafias sem acento e palavras compostas sem espaços. O motor compara a geometria do teclado, combina 16 modelos de digitação (normal, deslocada na horizontal, vertical ou diagonal, com diferentes intensidades) e usa o score aprovado como peso de familiaridade. Reconhece múltiplas substituições por teclas vizinhas, omissões/toques extras e uma inversão consecutiva, desde que ao menos uma letra invertida esteja correta e a outra seja correta ou vizinha. Até dois toques extras ou duas omissões são considerados quando restam pelo menos cinco letras, com limite de alterações adicionais. Nunca combina omissão e inserção para simular uma troca distante. Resultados pertencem exclusivamente à lista selecionada, até três opções, ou Sem correspondência. A digitação bruta permanece armazenada, mas não aparece como sugestão. As listas não modificam o efeito visual nem as sugestões falsas. Dados locais preservados; nenhuma coleta nova e nenhum serviço externo.
+
 
 Os scores são pesos relativos de familiaridade, baseados no Censo 2022 ([espelho de dados](https://github.com/ggustavowerlangg/ibge-nomes-2022)), normas brasileiras de evocação ([Bordignon et al., 2015](https://www.scielo.br/j/pusf/a/5rxdKhtv59tTh79rhT59Zzs/?lang=pt)), frequência lexical ([FrequencyWords](https://github.com/hermitdave/FrequencyWords), corpus CC BY-SA 4.0) e curadoria, não probabilidades de escolha medidas em apresentações.
+
+## Validação do motor v1.0.19
+
+A calibração comparou vários modelos e combinações de pesos em amostras simuladas separadas. O teste final, com semente diferente (31121774), executou 253.222 consultas: 247.222 digitações alteradas de palavras das quatro listas e 6.000 sequências aleatórias. Todas as sugestões foram verificadas contra a lista selecionada. Foram preservados 4.103 registros e 446 compostos. Testes de regressão adicionais verificaram o histórico, a revelação, as regras geométricas, o cache e a prioridade de entradas exatas.
+
+| Cenário | v1.0.18: 1ª | v1.0.19: 1ª | v1.0.18: até 3ª | v1.0.19: até 3ª |
+|---|---:|---:|---:|---:|
+| Todos os erros simulados | 62,76% | 93,35% | 67,88% | 98,69% |
+| Somente perfis já suportados anteriormente | 90,97% | 93,32% | 98,57% | 98,80% |
+| Uma substituição vizinha | 98,58% | 98,25% | 99,57% | 99,56% |
+| Duas ou três substituições vizinhas | 95,68% | 95,20% | 99,84% | 99,76% |
+| Substituições + uma omissão/toque extra | 84,29% | 86,27% | 96,70% | 97,15% |
+| Uma omissão | 82,69% | 88,41% | 95,22% | 95,76% |
+| Um toque extra | 97,37% | 98,37% | 99,74% | 99,78% |
+| Dois toques extras | 0,00% | 98,44% | 0,00% | 99,98% |
+| Deslocamento horizontal | 89,42% | 96,68% | 99,17% | 99,85% |
+| Deslocamento vertical | 89,62% | 93,19% | 99,15% | 99,59% |
+| Muitas substituições independentes | 90,11% | 90,19% | 99,17% | 98,97% |
+| Inversão de letras consecutivas | 16,01% | 99,62% | 16,39% | 99,73% |
+| Inversão + substituição vizinha | 13,14% | 95,89% | 13,76% | 99,70% |
+| Duas omissões | 0,00% | 78,75% | 0,00% | 94,84% |
+| Duas omissões/toques extras + substituições | 0,00% | 84,78% | 0,00% | 95,33% |
+
+Nos casos aleatórios, 760/6000 sequências receberam uma correspondência na versão anterior e 768/6000 na nova. Uma sequência aleatória pode coincidir com uma palavra real ou um erro fisicamente plausível: esse teste não mede uma taxa de erro real. As simulações não representam probabilidades medidas em iPhones ou apresentações reais; colisões entre palavras permanecem ambíguas, e uma palavra exata sempre tem prioridade. Nenhum candidato fora da categoria foi observado. Listas e scores individuais não foram modificados.
+
+### Reproduzir
+
+```sh
+node tests/lexicon.test.js
+git show 38b63bd89b0b428c2c19a530ced12698f6baa20c:engine.js > /tmp/typo-v1.0.18.js
+node tests/benchmark.js /tmp/typo-v1.0.18.js 65 31121774
+```

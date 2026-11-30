@@ -9,7 +9,7 @@ const rows=JSON.parse(JSON.stringify(run('CATEGORY_DATA')));
 assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.length])),{names:1967,animals:316,objects:1616,countries:204});
 assert(!rows.objects.some(([w])=>['hospital','serviço'].includes(w)));
 assert.equal(run('adjacentCost("a","o")'),Infinity);
-assert.equal(run('bestAlignment("eduarda","eduardo")'),null);
+assert.equal(run('candidateFeatures("eduardq","names").candidates.some(c=>c.entry.word==="eduardo")'),false);
 const examples=[
  ['Eduarda','names','Eduarda'],['Eduardq','names','Eduarda'],['Eduardp','names','Eduardo'],
  ['Eduarfa','names','Eduarda'],['Fotsgs','animals','Girafa'],['Joao','names','João'],
@@ -18,6 +18,8 @@ const examples=[
  ['estadosunidps','countries','estados unidos'],['chavedecarrp','objects','chave de carro'],
  ['estadosunids','countries','estados unidos'],['chavedecarrro','objects','chave de carro'],
  ['brrasil','countries','brasil'],['giraf','animals','girafa'],
+ ['estadsunids','countries','estados unidos'],['brrasill','countries','brasil'],
+ ['chavdecaro','objects','chave de carro'],['Flavinae','names','Flaviane'],['Giarfa','animals','Girafa'],
 ];
 for(const [typed,list,expected] of examples)assert.equal(read(typed,list)[0],expected,typed+' / '+list);
 assert.deepEqual(read('Flabuan','names'),['Flaviana','Flaviane','Flaviano']);
@@ -28,67 +30,98 @@ for(const [list,entries] of Object.entries(rows))for(const [w,score] of entries)
  assert.deepEqual(read(w,list),[w],list+': '+w);exact++;
  if(w.includes(' ')){assert.equal(read(w.replaceAll(' ',''),list)[0],w);compounds++}
 }
-// Independent oracle: enumerate single omissions/extras and compare every
-// remaining pair with the geometry rule; verify membership and ranking.
+// An independent alignment oracle verifies every emitted candidate. It uses
+// strings, direct geometry and explicit gap/inversion enumeration, not model
+// weights or the production alignment routine.
 const sample=run(`(()=>{
- let seed=4293;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
- const keys=[...KEY_POS.keys()];
+ let state=4293;const random=n=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return Math.floor(state/4294967296*n)};
+ const positions=new Map();['qwertyuiop','asdfghjklç','zxcvbnm'].forEach((row,y)=>[...row].forEach((c,x)=>positions.set(c,[x+(y===2?1.5:0),y])));
+ const keys=[...positions.keys()],ph=c=>c==='ç'?c:_strip(c);
+ const similarity=(a,b)=>{
+   if(!a||!b)return Infinity;
+   if(_strip(a)===_strip(b))return 0;
+   const p=positions.get(ph(a)),q=positions.get(ph(b));if(!p||!q)return Infinity;
+   return (p[0]-q[0])**2+(p[1]-q[1])**2<=2?1:Infinity;
+ };
  const compare=(a,b)=>{
    if(a.length!==b.length)return Infinity;
-   let changes=0;
-   for(let i=0;i<a.length;i++){const c=adjacentCost(a[i],b[i]);if(!Number.isFinite(c))return Infinity;if(c)changes++}
-   return changes;
+   let changes=0;for(let i=0;i<a.length;i++)changes+=similarity(a[i],b[i]);return changes;
  };
- function rank(typed,word){
-   const b=compact(word),d=b.length-typed.length;
-   let c=Infinity;
-   if(d===0)c=compare(typed,b);
-   if(d===1)for(let i=0;i<b.length;i++)c=Math.min(c,compare(typed,b.slice(0,i)+b.slice(i+1)));
-   if(d===-1)for(let i=0;i<typed.length;i++){
-     const adj=[typed[i-1],typed[i+1],b[i-1],b[i]].filter(Boolean);
-     if(!adj.some(x=>Number.isFinite(adjacentCost(typed[i],x))))continue;
-     c=Math.min(c,compare(typed.slice(0,i)+typed.slice(i+1),b));
+ function compatible(typed,word){
+   const b=word.replaceAll(' ',''),delta=b.length-typed.length,gaps=Math.abs(delta),matched=Math.min(b.length,typed.length),limit=Math.max(1,Math.floor(matched/4));
+   if(!gaps){
+     if(Number.isFinite(compare(typed,b)))return true;
+     for(let i=0;i<typed.length-1;i++){
+       if(ph(typed[i])===ph(typed[i+1])||ph(b[i])===ph(b[i+1]))continue;
+       const n=similarity(typed[i+1],b[i])+similarity(typed[i],b[i+1]);
+       if(n>1)continue;
+       const reversed=typed.slice(0,i)+typed[i+1]+typed[i]+typed.slice(i+2);
+       if(compare(reversed,b)<=limit)return true;
+     }
+     return false;
    }
-   return {penalty:c+2*Math.abs(d),gap:Math.abs(d)};
+   if(gaps>2||gaps===2&&matched<5)return false;
+   const long=delta>0?b:typed,short=delta>0?typed:b;
+   function tryRemove(indices){
+     if(delta<0){
+       for(const i of indices){
+         const targetIndex=i-indices.filter(j=>j<i).length;
+         const neighbors=[typed[i-1],typed[i+1],b[targetIndex-1],b[targetIndex]];
+         if(!neighbors.some(c=>Number.isFinite(similarity(typed[i],c))))return false;
+       }
+     }
+     const reduced=[...long].filter((_,i)=>!indices.includes(i)).join('');
+     const changes=compare(reduced,short);
+     return Number.isFinite(changes)&&(gaps===1||changes<=limit);
+   }
+   for(let i=0;i<long.length;i++){
+     if(gaps===1&&tryRemove([i]))return true;
+     if(gaps===2)for(let j=i+1;j<long.length;j++)if(tryRemove([i,j]))return true;
+   }
+   return false;
  }
- const counts={neighbor:{total:0,top1:0,top3:0},omission:{total:0,top1:0,top3:0},extra:{total:0,top1:0,top3:0},mixed:{total:0,top1:0,top3:0},garbage:{total:0,empty:0}};
+ const counts={valid:0,noise:0,empty:0,top1:0,top3:0};
  for(const [list,entries] of Object.entries(CATEGORY_DATA)){
-   const dict=new Map(entries.map(([w,s])=>[w,s]));
-   function verify(typed){
+   const dict=new Set(entries.map(([w])=>w));
+   const verify=typed=>{
      const {alts}=reading(typed,list);
      if(alts.length>3)throw Error('too many results');
-     let prev=null;
      for(const w of alts){
        if(!dict.has(w))throw Error('outside list: '+list+' '+typed+' '+w);
-       const {penalty,gap}=rank(typed,w);
-       if(!Number.isFinite(penalty))throw Error('incompatible: '+list+' '+typed+' '+w);
-       const score=dict.get(w);
-       if(prev&&(prev.penalty>penalty||(prev.penalty===penalty&&(prev.gap>gap||(prev.gap===gap&&prev.score<score)))))throw Error('wrong ranking: '+list+' '+typed+' '+w);
-       prev={penalty,gap,score};
+       if(!compatible(typed.replaceAll(' ',''),w))throw Error('incompatible: '+list+' '+typed+' '+w);
      }
      return alts;
-   }
-   for(const kind of ['neighbor','omission','extra','mixed'])for(let n=0;n<300;n++){
-     const [word]=entries[random(entries.length)],raw=compact(word);if(raw.length<3)continue;
+   };
+   for(const kind of ['neighbor','omission','extra','mixed','doublegap','swap'])for(let n=0;n<300;n++){
+     const [word]=entries[random(entries.length)],raw=word.replaceAll(' ','');if(raw.length<3)continue;
      let typed=raw;
      if(kind==='neighbor'||kind==='mixed'){
        const i=random(typed.length),old=typed[i];
-       const near=keys.filter(c=>{const cost=adjacentCost(old,c);return cost>0&&Number.isFinite(cost)});
+       const near=keys.filter(c=>similarity(old,c)===1);
        if(!near.length)continue;typed=typed.slice(0,i)+near[random(near.length)]+typed.slice(i+1);
      }
      if(kind==='omission'||kind==='mixed'){const i=random(typed.length);typed=typed.slice(0,i)+typed.slice(i+1)}
      if(kind==='extra'){const i=random(typed.length);typed=typed.slice(0,i)+typed[i]+typed.slice(i)}
-     const alts=verify(typed),stats=counts[kind];if(!alts.length)throw Error('missing compatible candidate: '+kind+' '+list+' '+word+' '+typed);
-     stats.total++;if(alts[0]===word)stats.top1++;if(alts.includes(word))stats.top3++;
+     if(kind==='doublegap'){if(typed.length<7)continue;for(let j=0;j<2;j++){const i=random(typed.length);typed=typed.slice(0,i)+typed.slice(i+1)}}
+     if(kind==='swap'){const i=random(typed.length-1);typed=typed.slice(0,i)+typed[i+1]+typed[i]+typed.slice(i+2)}
+     const alts=verify(typed);
+     // A valid generated candidate must not be rejected; exact aliases can
+     // legitimately outrank the intended word, so only measure ranking.
+     if(!alts.length)throw Error('missing compatible candidate: '+kind+' '+list+' '+word+' '+typed);
+     counts.valid++;counts.top1+=alts[0]===word;counts.top3+=alts.includes(word);
    }
-   for(let n=0;n<400;n++){
+   for(let n=0;n<500;n++){
      const raw=Array.from({length:2+random(22)},()=>keys[random(keys.length)]).join('');
-     const alts=verify(raw);counts.garbage.total++;if(!alts.length)counts.garbage.empty++;
+     const alts=verify(raw);counts.noise++;counts.empty+=!alts.length;
    }
  }
  return counts;
 })()`);
 console.log(JSON.stringify({exact,compounds,...sample},null,2));
+assert.equal(run("reading('FLAVIAnE','names').alts[0]"),'Flaviane');
+assert.equal(run("reading('GIRAFA','animals').alts[0]"),'GIRAFA');
+assert.equal(run("const copy=reading('Flavinae','names');copy.alts[0]='invented';reading('Flavinae','names').alts[0]"),'Flaviane');
+assert(run("READING_CACHE.size<=128"));
 // Verify the actual reveal function never renders the raw fallback, and old
 // cached history readings are recomputed instead of showing stale guesses.
 const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');

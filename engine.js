@@ -54,11 +54,66 @@ function adjacentCost(a,b){
   KEY_COSTS.set(key,cost);
   return cost;
 }
+// Numeric keyboard table: the row pitch is 54px and the letter pitch is
+// 32–43px on supported iPhones. Keep the same strict one-neighbor boundary;
+// use the real relative pitch to distinguish plausible substitutions inside it.
+const KEY_CHARS=[...PT_ALPHA];
+const KEY_IDS=new Map(KEY_CHARS.map((c,i)=>[c,i]));
+const KEY_COUNT=KEY_CHARS.length;
+const KEY_TABLE=KEY_CHARS.map(a=>KEY_CHARS.map(b=>{
+  const d=adjacentCost(a,b);
+  if(!Number.isFinite(d))return null;
+  if(!d)return {n:0,dist:0};
+  const [ax,ay]=KEY_POS.get(a),[bx,by]=KEY_POS.get(b),dx=ax-bx,dy=ay-by;
+  return {n:1,dist:dx*dx+1.8*dy*dy-1};
+}));
+// Mixture of regular typing and directional drift, based on the relative
+// keyboard geometry. Probabilities are hypotheses evaluated on simulations.
+const CHANNELS=[
+  {err:.055,dx:0,dy:0,weight:.18},
+  {err:.18,dx:0,dy:0,weight:.18},
+  {err:.45,dx:0,dy:0,weight:.15},
+  {err:.80,dx:0,dy:0,weight:.12},
+  ...[[-1,0],[1,0],[0,-1],[0,1]].flatMap(([x,y])=>[.55,.90].map(err=>({err,dx:3.3*x,dy:3.3*y,weight:.045}))),
+  ...[[-1,-1],[1,1],[-1,1],[1,-1]].map(([x,y])=>({err:.75,dx:2.5*x,dy:2.5*y,weight:.02}))
+];
+const LOG_WEIGHTS=CHANNELS.map(c=>Math.log(c.weight));
+const LOG_PROBS=CHANNELS.map(({err,dx,dy})=>{
+  const matrix=new Float64Array(KEY_COUNT*KEY_COUNT);
+  KEY_CHARS.forEach((b,j)=>{
+    const [bx,by]=KEY_POS.get(b);
+    const weights=KEY_CHARS.map((a,i)=>{
+      const p=KEY_TABLE[i][j];if(!p||!p.n)return 0;
+      const [ax,ay]=KEY_POS.get(a),x=ax-bx,y=ay-by;
+      return Math.exp(-.55*(x*x+1.8*y*y)+dx*x+dy*y);
+    });
+    const sum=weights.reduce((a,b)=>a+b,0);
+    for(let i=0;i<KEY_COUNT;i++)matrix[j*KEY_COUNT+i]=KEY_TABLE[i][j]?.n===0?
+      Math.log(1-err):weights[i]?Math.log(err*weights[i]/sum):-Infinity;
+  });
+  return matrix;
+});
+// Stable log-sum-exp across the directional/ordinary typing models.
+function channelCost(pairs,count,scores){
+  let max=-Infinity;
+  for(let m=0;m<CHANNELS.length;m++){
+    let score=LOG_WEIGHTS[m],matrix=LOG_PROBS[m];
+    for(let i=0;i<count;i++)score+=matrix[pairs[i]];
+    scores[m]=score;if(score>max)max=score;
+  }
+  let sum=0;for(const v of scores)sum+=Math.exp(v-max);
+  return -max-Math.log(sum);
+}
+function encodeWord(word){
+  const out=new Int8Array(word.length);
+  for(let i=0;i<word.length;i++)out[i]=KEY_IDS.get(physicalKey(word[i]))??-1;
+  return out;
+}
 for(const [id,rows] of Object.entries(CATEGORY_DATA)){
   const exact=new Map(),folded=new Map(),lengths=new Map();
   for(const [word,score] of rows){
     const text=normalizePhrase(word),joined=compact(text),fold=_strip(joined);
-    const entry={word:text,joined,fold,score};
+    const entry={word:text,joined,fold,score,keys:encodeWord(joined),spaces:text.length-joined.length};
     exact.set(text,entry);
     if(!folded.has(fold))folded.set(fold,[]);
     folded.get(fold).push(entry);
@@ -66,77 +121,131 @@ for(const [id,rows] of Object.entries(CATEGORY_DATA)){
     if(!lengths.has(len))lengths.set(len,[]);
     lengths.get(len).push(entry);
   }
-  CATEGORY_INDEX.set(id,{exact,folded,lengths});
+  CATEGORY_INDEX.set(id,{exact,folded,lengths,maxLength:Math.max(...lengths.keys())});
 }
-// Compare letters position by position; never substitute distant keys.
-function alignNeighbors(typed,expected,skipTyped=-1,skipExpected=-1){
-  let changes=0,distance=0,i=0,j=0;
-  while(i<typed.length||j<expected.length){
-    if(i===skipTyped){i++;continue}
-    if(j===skipExpected){j++;continue}
-    if(i>=typed.length||j>=expected.length)return null;
-    const cost=adjacentCost(typed[i++],expected[j++]);
-    if(!Number.isFinite(cost))return null;
-    if(cost){changes++;distance+=cost}
-  }
-  return {changes,distance};
-}
-function bestAlignment(typed,expected){
-  const diff=expected.length-typed.length;
-  if(diff===0){const a=alignNeighbors(typed,expected);return a&&{...a,gap:0}}
-  if(Math.abs(diff)!==1)return null;
-  // At most one missing or extra letter; a same-length edit cannot evade
-  // the neighbor rule by deleting AND inserting a distant letter.
-  const longer=diff>0?expected:typed;
-  let best=null;
-  for(let k=0;k<longer.length;k++){
-    if(diff<0){
-      // An accidental extra press should be near/repeat an adjacent key
-      // in the recorded or intended sequence.
-      const extra=typed[k];
-      const neighbors=[typed[k-1],typed[k+1],expected[k-1],expected[k]].filter(Boolean);
-      if(!neighbors.some(c=>Number.isFinite(adjacentCost(extra,c))))continue;
+function pair(a,b){return a>=0&&b>=0?KEY_TABLE[a][b]:null}
+function isNear(a,b){return a!==undefined&&b!==undefined&&!!pair(a,b)}
+function sameKey(a,b){return a>=0&&a===b}
+// Length differences allow only gaps of ONE kind (omissions OR extra taps),
+// never an insertion+deletion to disguise a physically distant substitution.
+// At most two gaps on longer inputs, or one adjacent-order inversion.
+function alignFeatures(typed,expected,emit,workspace){
+  const diff=expected.length-typed.length,gaps=Math.abs(diff),matched=Math.min(typed.length,expected.length);
+  if(gaps>2||gaps===2&&matched<5)return;
+  const skipExpected=diff>0,pairs=workspace.pairs,scores=workspace.scores;
+  const guard=Math.max(1,Math.floor(matched*.25));
+  function walk(i,j,left,n,dist,repeats,count,swap,swapNear){
+    while(i<typed.length&&j<expected.length){
+      if((gaps===2||swap)&&n>guard)return;
+      if(left){
+        if(skipExpected){
+          const k=expected[j],rep=sameKey(k,expected[j-1])||sameKey(k,expected[j+1]);
+          walk(i,j+1,left-1,n,dist,repeats+Number(rep),count,swap,swapNear);
+        }else{
+          const k=typed[i];
+          if(isNear(k,typed[i-1])||isNear(k,typed[i+1])||isNear(k,expected[j-1])||isNear(k,expected[j])){
+            const rep=sameKey(k,typed[i-1])||sameKey(k,typed[i+1]);
+            walk(i+1,j,left-1,n,dist,repeats+Number(rep),count,swap,swapNear);
+          }
+        }
+      }
+      // One reversal of consecutive taps: at least one exact key and the
+      // other exact/neighbor. Neither key may stand for a distant letter.
+      if(!gaps&&!swap&&i+1<typed.length&&typed[i]!==typed[i+1]&&expected[j]!==expected[j+1]){
+        const p=pair(typed[i+1],expected[j]),q=pair(typed[i],expected[j+1]);
+        if(p&&q&&p.n+q.n<=1){
+          pairs[count]=expected[j]*KEY_COUNT+typed[i+1];
+          pairs[count+1]=expected[j+1]*KEY_COUNT+typed[i];
+          walk(i+2,j+2,left,n+p.n+q.n,dist+p.dist+q.dist,repeats,count+2,1,p.n+q.n);
+        }
+      }
+      const a=pair(typed[i],expected[j]);
+      if(!a)return;
+      pairs[count++]=expected[j]*KEY_COUNT+typed[i];
+      n+=a.n;dist+=a.dist;i++;j++;
     }
-    const a=diff>0?alignNeighbors(typed,expected,-1,k):alignNeighbors(typed,expected,k,-1);
-    if(a&&(!best||a.changes<best.changes||(a.changes===best.changes&&a.distance<best.distance)))best=a;
+    if((gaps===2||swap)&&n>guard)return;
+    if(left){
+      if(skipExpected&&i===typed.length&&expected.length-j===left){
+        while(j<expected.length){repeats+=Number(sameKey(expected[j],expected[j-1])||sameKey(expected[j],expected[j+1]));j++}
+      }else if(!skipExpected&&j===expected.length&&typed.length-i===left){
+        while(i<typed.length){
+          const k=typed[i];
+          if(!isNear(k,typed[i-1])&&!isNear(k,typed[i+1])&&!isNear(k,expected[j-1]))return;
+          repeats+=Number(sameKey(k,typed[i-1])||sameKey(k,typed[i+1]));i++;
+        }
+      }else return;
+    }
+    if(i===typed.length&&j===expected.length){
+      emit({changes:n,gap:gaps,distance:dist,repeats,channel:channelCost(pairs,count,scores),omission:skipExpected?gaps:0,swap,swapNear});
+    }
   }
-  return best&&{...best,gap:1};
+  walk(0,0,gaps,0,0,0,0,0,0);
 }
-function reading(raw,category='names'){
-  const original=String(raw);
-  const phrase=normalizePhrase(original);
+// The separate features allow reproducible tuning without changing the lists.
+function candidateFeatures(raw,category='names'){
+  const original=String(raw),phrase=normalizePhrase(original);
   const stripped=phrase.replace(/^\P{L}+|\P{L}+$/gu,'');
-  // The secret result is strictly a list membership result. Unrecognized raw
-  // input is retained for capture data, but can never be a suggested word.
-  if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {alts:[]};
-  const idx=CATEGORY_INDEX.get(normalizeCategory(category));
-  const hit=idx.exact.get(stripped);
-  if(hit)return {alts:[matchCase(original,hit.word)]};
-  const joined=compact(stripped),fold=_strip(joined);
-  const equivalent=idx.folded.get(fold);
+  if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {original,candidates:[]};
+  const idx=CATEGORY_INDEX.get(normalizeCategory(category)),hit=idx.exact.get(stripped);
+  if(hit)return {original,exact:hit.word};
+  const joined=compact(stripped),fold=_strip(joined),equivalent=idx.folded.get(fold);
   if(equivalent?.length){
-    const ordered=[...equivalent].sort((a,b)=>
-      Number(b.joined===joined)-Number(a.joined===joined)||b.score-a.score);
-    return {alts:[matchCase(original,ordered[0].word)]};
+    const ordered=[...equivalent].sort((a,b)=>Number(b.joined===joined)-Number(a.joined===joined)||b.score-a.score);
+    return {original,exact:ordered[0].word};
   }
-  if(joined.length<2)return {alts:[]};
-  const candidates=[];
-  for(const len of [joined.length,joined.length+1,joined.length-1]){
-    for(const entry of idx.lengths.get(len)||[]){
-      const a=bestAlignment(joined,entry.joined);
-      if(a)candidates.push({entry,...a,penalty:a.changes+2*a.gap});
+  if(joined.length<2||joined.length>idx.maxLength+2)return {original,candidates:[]};
+  const typed=encodeWord(joined);
+  if(typed.some(k=>k<0))return {original,candidates:[]};
+  const candidates=[],spaces=stripped.length-joined.length;
+  const workspace={pairs:new Int16Array(typed.length),scores:new Float64Array(CHANNELS.length)};
+  for(const delta of [0,1,-1,2,-2]){
+    if(Math.abs(delta)===2&&Math.min(typed.length,typed.length+delta)<5)continue;
+    for(const entry of idx.lengths.get(joined.length+delta)||[]){
+      const paths=[];
+      alignFeatures(typed,entry.keys,features=>paths.push(features),workspace);
+      if(paths.length)candidates.push({entry,paths,spaceMismatch:spaces?Math.abs(spaces-entry.spaces):0});
     }
   }
-  // An omission/extra costs two neighboring-key errors. Scores only order
-  // equally plausible alignments; no candidate outside the list is returned.
-  candidates.sort((a,b)=>a.penalty-b.penalty||a.gap-b.gap||b.entry.score-a.entry.score||a.distance-b.distance||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
+  return {original,candidates};
+}
+// Calibrated on deterministic simulated typos; these are relative likelihood
+// weights, not probabilities measured on real performers or spectators.
+const READING_WEIGHTS=Object.freeze({gap:5.5,distance:.1,repeat:.6,prior:2,space:.4,channel:1,linear:.5,omission:-1.5,swap:2.5,swapNear:.5,twoBonus:.5});
+function pathCost(f,w){
+  return w.linear*f.changes+w.channel*f.channel+w.gap*f.gap+w.distance*f.distance-w.repeat*f.repeats+w.omission*f.omission+w.swap*f.swap+w.swapNear*f.swapNear-(!f.gap&&!f.swap&&f.changes===2?w.twoBonus:0);
+}
+function rankFeatures(data,w=READING_WEIGHTS){
+  if(data.exact)return [matchCase(data.original,data.exact)];
+  const candidates=[];
+  for(const c of data.candidates){
+    let best=Infinity;
+    for(const f of c.paths)best=Math.min(best,pathCost(f,w));
+    candidates.push({entry:c.entry,cost:best-w.prior*c.entry.score/1000+w.space*c.spaceMismatch});
+  }
+  candidates.sort((a,b)=>a.cost-b.cost||b.entry.score-a.entry.score||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
   const alts=[],seen=new Set();
   for(const {entry} of candidates){
     if(seen.has(entry.fold))continue;
-    seen.add(entry.fold);alts.push(matchCase(original,entry.word));
+    seen.add(entry.fold);alts.push(matchCase(data.original,entry.word));
     if(alts.length===3)break;
   }
-  return {alts};
+  return alts;
+}
+// Reveal/history often ask for the same capture that was already evaluated
+// after typing. Bound the in-memory cache; no new storage or network activity.
+const READING_CACHE=new Map();
+function reading(raw,category='names'){
+  const original=String(raw),id=normalizeCategory(category),key=id+'\0'+original;
+  let alts=READING_CACHE.get(key);
+  if(!alts){
+    alts=rankFeatures(candidateFeatures(original,id));
+    if(original.length<=128){
+      if(READING_CACHE.size>=128)READING_CACHE.delete(READING_CACHE.keys().next().value);
+      READING_CACHE.set(key,alts);
+    }
+  }
+  return {alts:alts.slice()};
 }
 let recentReps=[];
 function pickReplacement(word,keepFirst){const w=norm(word),L=w.length,f=_strip(w);if(L<2||!/^\p{L}+$/u.test(w))return null;const first=w[0],all=[];

@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.1';
+const VERSION='1.0.2';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -316,7 +316,6 @@ function buildKB(){
     ? `calc(env(safe-area-inset-bottom, 0px) + ${Math.max(36,12+(+S.kbRaise||0))}px)`
     : 'max(46px, calc(env(safe-area-inset-bottom, 0px) + 30px))';
   const accentToggle=$('#accentToggle');
-  accentToggle.textContent=mode==='acc'?'ABC':'áé';
   accentToggle.setAttribute('aria-pressed',String(mode==='acc'));
   updateShiftKey(); layoutAboveKB();
 }

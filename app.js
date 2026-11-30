@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.0';
+const VERSION='1.0.1';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -253,7 +253,7 @@ function syncPoolHaptics(){
     if(S.haptics&&!sw) l.insertAdjacentHTML('afterbegin',HAP); else if(!S.haptics&&sw) sw.remove() });
 }
 function buildKB(){
-  const W=Math.min($('#kb').clientWidth||window.innerWidth,430), side=3, gap=5, kh=window.innerHeight<510?29:42, pitch=kh+12, top=8;   // cap to a phone width so the keyboard stays phone sized on wide/foldable screens (iPhone Duo unfolded)
+  const W=Math.min($('#kb').clientWidth||window.innerWidth,430), side=3, gap=6, kh=window.innerHeight<510?29:42, pitch=kh+12, top=8;   // cap to a phone width so the keyboard stays phone sized on wide/foldable screens (iPhone Duo unfolded)
   const keys=[];
   const isHeb=false;
   const rows=mode==='abc'?PT_ROWS:mode==='acc'?['áàâãéêíóôõ','úüç.,!?-@','()/:;']:LAY[mode];
@@ -285,11 +285,10 @@ function buildKB(){
     add('del','','del',W-side-fw,y2,fw,'fn');
   }
   const y3=top+3*pitch;
-  const unit=Math.round(kw*1.7);const fn=Math.round(kw*1.75);const accentW=Math.round(kw*1.4);const spaceX=side+unit+gap+accentW+gap;
-  add('mode',mode==='abc'?'123':'ABC','mode',side,y3,unit,'fn');
-  add('accent',mode==='acc'?'ABC':'áé','accent',side+unit+gap,y3,accentW,'fn');
-  add('space','espaço','space',spaceX,y3,W-side-fn-gap-spaceX,'wide');
-  add('ret','retorno','ret',W-side-fn,y3,fn,'fn');
+  const mw=Math.round(kw*2.5+gap*1.5);
+  add('mode',mode==='abc'?'123':'ABC','mode',side,y3,mw,'fn');
+  add('space','espaço','space',side+mw+gap,y3,W-2*side-2*mw-2*gap,'wide');
+  add('ret','retorno','ret',W-side-mw,y3,mw,'fn');
   const byRow={}; keys.forEach(k=>(byRow[k.y]||(byRow[k.y]=[])).push(k));
   const ys=Object.keys(byRow).map(Number).sort((a,b)=>a-b);
   ys.forEach((y,ri)=>{
@@ -313,7 +312,12 @@ function buildKB(){
     if(v.dataset.c!==inner){ v.innerHTML=inner; v.dataset.c=inner }
   });
   for(let i=keys.length;i<POOL.length;i++) POOL[i].style.display='none';
-  $('#kbfoot').style.height=`calc(env(safe-area-inset-bottom, 0px) + ${S.platform==='android'?12+(+S.kbRaise||0):24}px)`;
+  $('#kbfoot').style.height=S.platform==='android'
+    ? `calc(env(safe-area-inset-bottom, 0px) + ${Math.max(36,12+(+S.kbRaise||0))}px)`
+    : 'max(46px, calc(env(safe-area-inset-bottom, 0px) + 30px))';
+  const accentToggle=$('#accentToggle');
+  accentToggle.textContent=mode==='acc'?'ABC':'áé';
+  accentToggle.setAttribute('aria-pressed',String(mode==='acc'));
   updateShiftKey(); layoutAboveKB();
 }
 function updateShiftKey(){
@@ -423,6 +427,7 @@ function doShift(){
 }
 function doMode(){ mode = mode==='abc'?'num':'abc'; buildKB(); render() }
 function doAccent(){mode=mode==='acc'?'abc':'acc';buildKB();render()}
+$('#accentToggle').addEventListener('click',()=>{if(S.haptics)vib(8);doAccent()});
 function doMode2(){ mode = mode==='num'?'sym':'num'; buildKB(); render() }
 
 /* pointer handling: characters fire on release like iOS, shift/123/delete fire on press */

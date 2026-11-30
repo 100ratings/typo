@@ -285,15 +285,13 @@ html,body{width:100%;overflow-x:hidden;background:var(--hBg)}
 .row{padding-top:9px;padding-bottom:9px;min-width:0;line-height:1.28;font-size:16px;flex-wrap:wrap}.row>.seg{max-width:100%;margin-left:auto;flex-shrink:1;flex-wrap:wrap;justify-content:flex-end}.seg label{white-space:normal;line-height:1.15;text-align:center;padding:7px 9px}.row>.tog{margin-left:auto}
 .update-action{display:flex;width:100%;min-height:48px;justify-content:center;color:#007aff!important}.update-action:disabled{opacity:.4;cursor:default}
 #perform[aria-disabled=true]{opacity:.45;pointer-events:none}
-#notes .nav,#notes .navA{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));gap:8px}
-#notes .editor-name{font-size:13px;letter-spacing:.6px;font-weight:650;color:var(--sec);white-space:nowrap;flex:1;text-align:center}
-#notes .navR{gap:6px}#notes .nav .pill{display:none}
-/* Original TYPO editor identity, not a recreation of native Notes/Keep chrome. */
-#notes,#notes.android{--accent:#a98b43;--kbBg:#e2ded5;--key:#faf8f2;--keyFn:#c7c1b4;--keyText:#24211c;--keyShadow:none;--qtText:#3b3428}
-#notes.dark,#notes.android.dark{--accent:#d4b774;--kbBg:#292722;--key:#47433a;--keyFn:#38352f;--keyText:#f2eee5;--qtText:#e3dbca;--keyShadow:none}
-#notes .circ,#notes .pill,#notes #fmt{border-radius:12px}#notes .glass{box-shadow:none;border:1px solid var(--qtSep)}
-#notes #kb{border-radius:14px 14px 0 0}#notes .k .v{border-radius:5px;border:1px solid color-mix(in srgb,var(--keyText) 9%,transparent);box-shadow:none}
-#notes #qt .s{font-size:15px}#notes #scroller{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+/* Visual do TYPO fornecido, mantendo as Safe Areas e a identificação local. */
+#notes .nav,#notes .navA{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));gap:8px}
+#notes .editor-name{font-size:11px;letter-spacing:1px;font-weight:600;color:var(--sec);white-space:nowrap;flex:1;min-width:0;text-align:center}
+#notes .navR,#notes .circ,#notes .pill{flex-shrink:0}
+#notes #scroller{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+#accentToggle{font:600 17px/1 var(--font);color:var(--qtText);background:transparent;border:0;padding:0;min-width:44px;height:30px;border-radius:8px;touch-action:manipulation;cursor:pointer}
+#accentToggle[aria-pressed="true"]{background:var(--qtHi)}
 #notes .navA .aBtn:not(#nBackA){display:none}#notes.android .navA{justify-content:space-between}#notes.android .navA .aSp{display:none}
 #notes.android #nDone{display:flex}#notes.android .nav{display:flex}.navA{display:none!important}#notes.android .nav{height:48px}
 #notes #kbfoot{padding-left:max(26px,env(safe-area-inset-left));padding-right:max(26px,env(safe-area-inset-right))}

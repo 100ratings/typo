@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.11';
+const VERSION='1.0.12';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -435,10 +435,10 @@ function doSpace(){
 function doReturn(){
   
   const tr=tickTrick(); commitWord(); text+='\n'; real+='\n'; tm.push(tr); keyTouched(tr,false); userShiftOff=false; if(mode!=='abc'){mode='abc';buildKB()} autoShift(); render() }
-function doDelete(word){
+function doDelete(word, all=false){
   if(!text) return;
   
-  const n = word ? text.replace(/\s*\S*$/,'').length : text.length-1;
+  const n = all ? 0 : word ? text.replace(/\s*\S*$/,'').length : text.length-1;
   text=text.slice(0,n); real=real.slice(0,n); tm.length=n; lastKeyAt=Date.now();  
   if(S.twoPp && S.twoFree && secretWord.trim() && trkCount>=1 && text===''){ freeForce=true; forceIdx=0; }
   userShiftOff=false; autoShift(); render();
@@ -534,6 +534,15 @@ $('#nDone').addEventListener('click',()=>{
   if(/\S$/.test(text)){ commitWord(); render() }   // a pending word is settled as the keyboard drops
   else entryUpdate();
   setEditing(false);
+});
+/* New-note button: clear the visible draft as if it had been erased manually,
+   without starting a new performance or discarding A's captured word. */
+$('#nNew').addEventListener('click',()=>{
+  if(current!=='notes'||editing) return;
+  entryUpdate();
+  doDelete(false,true);
+  scroller.scrollTop=0;
+  setEditing(true);
 });
 
 /* back button: a tap only animates, holding it exits */

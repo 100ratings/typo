@@ -1,0 +1,21 @@
+name: Build Notas IPA
+on:
+  push:
+    branches: [ios-notas]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and validate arm64 IPA
+        run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notas-IPA
+          path: build-ios/Notas-1.0.23.ipa
+          if-no-files-found: error

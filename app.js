@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.7';
+const VERSION='1.0.8';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -16,25 +16,30 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
 const mqDark=matchMedia('(prefers-color-scheme: dark)');const isDark=()=>mqDark.matches;
 const notHap=e=>e.target.classList&&e.target.classList.contains('hap-sw');
-// Match the original TYPO's full-screen geometry, including previously installed
-// iOS PWAs whose opaque status bar still places the web view below the screen top.
-const safeProbe=document.createElement('div');
-safeProbe.style.cssText='position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
-document.body.appendChild(safeProbe);
-function fitHeight(){
-  const safeTop=parseFloat(getComputedStyle(safeProbe).paddingTop)||0;
-  const standalone=navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
-  const ios=navigator.standalone===true || /iPhone|iPad|iPod/.test(navigator.userAgent);
-  const missingTop=Math.max(0,screen.height-window.innerHeight);
-  const pushedDown=ios && standalone && safeTop<8 && missingTop>30;
-  const root=document.documentElement;
-  if(pushedDown)root.style.setProperty('--appH',window.innerHeight+'px');
-  else root.style.removeProperty('--appH');
+/* root colour: WebKit samples it for the status bar area */
+function setRoot(c){
+  document.documentElement.style.backgroundColor=c;
+  $('#sampler').style.backgroundColor=c;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',c));
 }
-fitHeight();
-addEventListener('resize',fitHeight);
-addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
-function setRoot(c){if(document.documentElement.classList.contains('launch-image'))return;document.documentElement.style.backgroundColor=c;document.body.style.backgroundColor=c;$('#sampler').style.backgroundColor=c;document.querySelector('meta[name=theme-color]').content=c;}
+
+/* full screen height. With the translucent status bar the web view starts at the very top and
+   100lvh is the true screen height. If the app was installed before that meta existed, iOS keeps
+   the old opaque bar and pushes the web view down, so lvh overshoots and the keyboard falls off
+   the bottom. Detect that case and use the measured height instead. */
+const probe=document.createElement('div');
+probe.style.cssText='position:fixed;top:0;left:0;width:0;visibility:hidden;height:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+document.body.appendChild(probe);
+function fitHeight(){
+  const safeTop=probe.offsetHeight-parseFloat(getComputedStyle(probe).paddingBottom||0);
+  const safeB=parseFloat(getComputedStyle(probe).paddingBottom)||0;
+  document.documentElement.style.setProperty('--sab',safeB+'px');
+  const standalone = navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
+  const pushedDown = standalone && safeTop<8 && screen.height-window.innerHeight>30;
+  document.documentElement.style.setProperty('--appH', pushedDown ? window.innerHeight+'px' : '100lvh');
+}
+fitHeight(); addEventListener('resize',fitHeight); addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
+
 function screenColor(id){return id==='settings'||id==='tutorial'?(isDark()?'#000000':'#f2f2f7'):(isDark()?'#000000':'#ffffff')}
 let current='home';
 function show(id){current=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));setRoot(screenColor(id));if(id==='settings')renderSettings();}
@@ -75,20 +80,8 @@ function renderLaunch(){
            : 'Importe uma captura da tela de início do aparelho usado na apresentação.');
 }
 
-function showLaunch(){
-  fitHeight();
-  const ov=$('#launchOv'),root=document.documentElement,img='url("'+HOMEIMG+'")';
-  // Use the same unmodified image for the actual page background and the launch
-  // surface, without supplying a solid status-bar colour to WebKit.
-  root.style.setProperty('--launch-image',img);
-  root.classList.add('launch-image');
-  document.querySelector('meta[name=theme-color]').removeAttribute('content');
-  ov.style.backgroundImage=img;
-  ov.classList.remove('opening'); ov.classList.add('show'); ov.onpointerdown=onLaunchTap;
-}
+function showLaunch(){ const ov=$('#launchOv'); ov.style.backgroundImage='url("'+HOMEIMG+'")'; ov.classList.remove('opening'); ov.classList.add('show'); ov.onpointerdown=onLaunchTap; }
 function onLaunchTap(e){ e.preventDefault(); const ov=$('#launchOv'); ov.onpointerdown=null;
-  document.documentElement.classList.remove('launch-image');
-  document.documentElement.style.removeProperty('--launch-image');
   const ox=(e.clientX/window.innerWidth*100), oy=(e.clientY/window.innerHeight*100);
   perform();
   const n=notes; n.style.transformOrigin=ox+'% '+oy+'%'; n.classList.add('zoomwrap','zoomstart');

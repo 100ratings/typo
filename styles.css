@@ -1,7 +1,7 @@
 
 :root{
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;
-  --appH:100vh;
+  --appH:100lvh;
   --sab:env(safe-area-inset-bottom,0px);
   /* app chrome (home + settings), light */
   --hBg:#ffffff;--hText:#000;--hSub:#8e8e93;--hLine:#d1d1d6;--hPress:#f2f2f7;
@@ -14,7 +14,7 @@
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html{background-color:#ffffff;min-height:100vh;-webkit-text-size-adjust:100%}
+html{background-color:#ffffff;min-height:100lvh;-webkit-text-size-adjust:100%}
 @media (prefers-color-scheme: dark){html{background-color:#000000}}
 body{margin:0;position:fixed;inset:0;overflow:hidden;font-family:var(--font);color:var(--hText);background-color:transparent;overscroll-behavior:none}
 #sampler{position:fixed;left:0;top:0;width:100%;height:1px;z-index:99;pointer-events:none}
@@ -279,20 +279,13 @@ label.mini{font-size:15px;color:#007aff;position:relative;flex-shrink:0;padding:
 .ovrow .ovbtn{flex:1}
 #tutorial .walkbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:48px;border-radius:12px;border:1px solid var(--sSep);background:transparent;color:var(--hText);font-size:14px;letter-spacing:.5px;margin:0 0 14px;position:relative}
 
-/* The home-screen capture is the only visual background in launch mode.
-   No status-bar mask, fixed colour, safe-area padding or custom image offset. */
-html.launch-image{background-color:transparent!important;background-image:var(--launch-image);background-position:center center;background-size:cover;background-repeat:no-repeat}
-html.launch-image body{background-color:transparent!important}
-html.launch-image #sampler{visibility:hidden}
-#launchOv{position:fixed;inset:0;z-index:9000;background:transparent center center/cover no-repeat;display:none;opacity:0;transition:opacity .28s ease, transform .4s ease;will-change:opacity,transform;touch-action:none}
+#launchOv{position:fixed;inset:0;z-index:9000;background:#000 center center/cover no-repeat;display:none;opacity:0;transition:opacity .28s ease, transform .4s ease;will-change:opacity,transform;touch-action:none}
 #launchOv.show{display:block;opacity:1}
 #launchOv.opening{opacity:0;transform:scale(1.12)}
 #notes.zoomwrap{transition:transform .42s cubic-bezier(.22,.61,.3,1),opacity .34s ease,border-radius .42s ease;overflow:hidden;will-change:transform,opacity}
 #notes.zoomstart{transform:scale(.18);opacity:.25;border-radius:48px}
 
 /* Adaptação de viewport e interface em português */
-@supports(height:100dvh){:root{--appH:100dvh}html{min-height:100dvh}}
-html,body{width:100%;overflow-x:hidden;background:var(--hBg)}
 /* No browser zoom or horizontal panning; allow vertical scrolling where needed. */
 html,body,#settings,#tutorial,#scroller,.ov{touch-action:pan-y}
 #home,#notes .nav,#notes .navA,#notes #fmt,#notes #bbar,#notes .bbarA,#kb,#keys,#launchOv{touch-action:none}

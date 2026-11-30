@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.4';
+const VERSION='1.0.5';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -447,7 +447,10 @@ function fire(k){
 }
 keysEl.addEventListener('pointerdown',e=>{
   const k=keyAt(e.clientX,e.clientY); if(!k) return;
-  try{ keysEl.setPointerCapture(e.pointerId) }catch(_){}
+  // Capture on the real key label so a trusted click still activates its native
+  // switch. Capturing on the parent retargets the click away from the switch.
+  // Pointer events continue bubbling to keysEl, preserving the typing model.
+  try{ (S.haptics?k.el:keysEl).setPointerCapture(e.pointerId) }catch(_){}
   for(const [id,a] of active){ if(a.type==='char'){ unpress(a); fire(a); active.delete(id) } }
   if(S.haptics) vib(8);
   active.set(e.pointerId,k); press(k);
@@ -605,6 +608,33 @@ function fitLine(el){
 
 // Teclado físico para testes e uso no computador; não abre o teclado nativo.
 document.addEventListener('keydown',e=>{if(current!=='notes'||!editing||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Backspace'){e.preventDefault();doDelete(false)}else if(e.key===' '){e.preventDefault();doSpace()}else if(e.key==='Enter'){e.preventDefault();doReturn()}else if(e.key.length===1){e.preventDefault();shift=false;insertChar(e.key.normalize('NFC'));}});
+// Lock page scaling without cancelling normal taps (the iOS switch needs them).
+const blockPageZoom=e=>{if(e.cancelable)e.preventDefault()};
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick']){
+  document.addEventListener(type,blockPageZoom,{capture:true,passive:false});
+}
+// Stop only multi-finger native movement, not the app's two-finger exit gesture
+// or single-finger scrolling and keyboard taps. Do not stop event propagation.
+document.addEventListener('touchmove',e=>{
+  if(e.touches.length>1||(typeof e.scale==='number'&&e.scale!==1))blockPageZoom(e);
+},{capture:true,passive:false});
+// Older WebKit versions may still recognise a double tap on static content.
+// Never cancel a tap on a key, label, or other real control.
+let lastPageTap=null;
+document.addEventListener('touchend',e=>{
+  if(e.touches.length||e.changedTouches.length!==1||e.target.closest('#kb,.nav,.navA,#fmt,#bbar,.bbarA,button,label,input,select,textarea,a,summary,[role="button"]')){
+    lastPageTap=null;return;
+  }
+  const t=e.changedTouches[0], now=e.timeStamp;
+  if(lastPageTap&&now-lastPageTap.time<300&&Math.hypot(t.clientX-lastPageTap.x,t.clientY-lastPageTap.y)<24){
+    blockPageZoom(e);lastPageTap=null;
+  }else lastPageTap={time:now,x:t.clientX,y:t.clientY};
+},{capture:true,passive:false});
+// Desktop trackpads and modifier-based page-zoom shortcuts.
+document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)blockPageZoom(e)},{capture:true,passive:false});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&(['+','=','-','0','Add','Subtract'].includes(e.key)||['NumpadAdd','NumpadSubtract','Numpad0'].includes(e.code)))blockPageZoom(e);
+},{capture:true,passive:false});
 window.addEventListener('resize',()=>{if(current==='notes'){buildKB();render()}});
 // A versão é verificada uma vez por inicialização; botão manual apenas verifica.
 let remoteVersion=null,updateReloading=false;

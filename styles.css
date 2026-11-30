@@ -288,6 +288,10 @@ label.mini{font-size:15px;color:#007aff;position:relative;flex-shrink:0;padding:
 /* Adaptação de viewport e interface em português */
 @supports(height:100dvh){:root{--appH:100dvh}html{min-height:100dvh}}
 html,body{width:100%;overflow-x:hidden;background:var(--hBg)}
+/* No browser zoom or horizontal panning; allow vertical scrolling where needed. */
+html,body,#settings,#tutorial,#scroller,.ov{touch-action:pan-y}
+#home,#notes .nav,#notes .navA,#notes #fmt,#notes #bbar,#notes .bbarA,#kb,#keys,#launchOv{touch-action:none}
+
 .screen{height:100vh;height:var(--appH);max-width:100vw;overflow-x:hidden}
 #settings .in,#tutorial .in{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));max-width:680px;margin:0 auto}
 #home .wrap{padding-left:max(32px,env(safe-area-inset-left));padding-right:max(32px,env(safe-area-inset-right))}

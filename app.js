@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.2';
+const VERSION='1.0.3';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 const saveS=()=>LS.set('typo.settings',S);
@@ -315,8 +315,6 @@ function buildKB(){
   $('#kbfoot').style.height=S.platform==='android'
     ? `calc(env(safe-area-inset-bottom, 0px) + ${Math.max(36,12+(+S.kbRaise||0))}px)`
     : 'max(46px, calc(env(safe-area-inset-bottom, 0px) + 30px))';
-  const accentToggle=$('#accentToggle');
-  accentToggle.setAttribute('aria-pressed',String(mode==='acc'));
   updateShiftKey(); layoutAboveKB();
 }
 function updateShiftKey(){
@@ -425,8 +423,6 @@ function doShift(){
   lastShiftTap=now; updateShiftKey();
 }
 function doMode(){ mode = mode==='abc'?'num':'abc'; buildKB(); render() }
-function doAccent(){mode=mode==='acc'?'abc':'acc';buildKB();render()}
-$('#accentToggle').addEventListener('click',()=>{if(S.haptics)vib(8);doAccent()});
 function doMode2(){ mode = mode==='num'?'sym':'num'; buildKB(); render() }
 
 /* pointer handling: characters fire on release like iOS, shift/123/delete fire on press */
@@ -451,7 +447,6 @@ keysEl.addEventListener('pointerdown',e=>{
   if(k.type==='shift') doShift();
   else if(k.type==='mode'){ unpress(k); doMode() }
   else if(k.type==='mode2'){ unpress(k); doMode2() }
-  else if(k.type==='accent'){unpress(k);doAccent()}
   else if(k.type==='del'){
     doDelete(false); delCount=0; clearTimeout(delTimer);
     delTimer=setTimeout(function rep(){ delCount++; doDelete(delCount>12); delTimer=setTimeout(rep, delCount>12?220:95) },480);
@@ -467,7 +462,7 @@ function endPtr(e,cancel){
   clearTimeout(delTimer);
   if(!k) return;
   active.delete(e.pointerId); unpress(k);
-  if(k.type==='del'||k.type==='shift'||k.type==='mode'||k.type==='mode2'||k.type==='accent') return;
+  if(k.type==='del'||k.type==='shift'||k.type==='mode'||k.type==='mode2') return;
   fire(k);   // fire on pointerup AND pointercancel: fast typing makes mobile browsers emit spurious cancels, and a dropped cancel was eating keystrokes
 }
 keysEl.addEventListener('pointerup',e=>endPtr(e,false));

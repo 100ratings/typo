@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR" dir="ltr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TYPO">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="./assets/icon-180.png?v=1.0.0">
+<link rel="manifest" href="./manifest.webmanifest?v=1.0.0">
+<link rel="stylesheet" href="./styles.css?v=1.0.0">
+<title>TYPO</title>
+</head><body><div id="sampler"></div>
+
+
+<section id="home" class="screen on" dir="ltr">
+  <label role="button" id="toTutorial" aria-label="Tutorial"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">
+    <svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.6;width:25px;height:25px"><path d="M12 6.2C10.1 5 7.6 4.6 5.4 4.8A1 1 0 0 0 4.5 5.8v11.3a1 1 0 0 0 1.1 1c2-.2 4.3.2 6 1.3V6.2z"></path><path d="M12 6.2C13.9 5 16.4 4.6 18.6 4.8a1 1 0 0 1 .9 1v11.3a1 1 0 0 1-1.1 1c-2-.2-4.3.2-6 1.3V6.2z"></path></svg>
+  </label>
+  <label role="button" id="toSettings" aria-label="Configurações"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">
+    <svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.6;width:26px;height:26px"><path d="M19.15 10.55 L21.52 10.76 L21.52 13.24 L19.15 13.45 L18.74 14.79 L18.08 16.03 L19.61 17.85 L17.85 19.61 L16.03 18.08 L14.79 18.74 L13.45 19.15 L13.24 21.52 L10.76 21.52 L10.55 19.15 L9.21 18.74 L7.97 18.08 L6.15 19.61 L4.39 17.85 L5.92 16.03 L5.26 14.79 L4.85 13.45 L2.48 13.24 L2.48 10.76 L4.85 10.55 L5.26 9.21 L5.92 7.97 L4.39 6.15 L6.15 4.39 L7.97 5.92 L9.21 5.26 L10.55 4.85 L10.76 2.48 L13.24 2.48 L13.45 4.85 L14.79 5.26 L16.03 5.92 L17.85 4.39 L19.61 6.15 L18.08 7.97 L18.74 9.21 Z"></path><circle cx="12" cy="12" r="3.1"></circle></svg>
+  </label>
+  <div class="wrap">
+    <img class="typoHero" src="./assets/typologo.png?v=1.0.0" alt="TYPO">
+    <div class="mark">TYPO</div>
+    <div class="sub">Notas</div>
+    <label role="button" id="perform" aria-disabled="true"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">Apresentar</label>
+    </div>
+  <div class="brandFoot">Criado por Lloyd Barnes<br><b>Fourth Floor</b> <span class="d">fourthfloor.tv</span></div>
+</section>
+
+
+<section id="tutorial" class="screen" dir="ltr">
+  <div class="in">
+    <div class="top"><label role="button" class="back" id="tutBack"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:2.2"><path d="M15 4.5 7.5 12 15 19.5"></path></svg>Início</label></div>
+    <h1>Tutorial</h1>
+    <div class="lead">Leia um capítulo de cada vez. Os dois primeiros já permitem começar a apresentar. Os demais explicam como usar o aplicativo com mais discrição e explorar os efeitos extras.</div>
+    <label role="button" class="walkbtn" id="walkStart"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7;width:19px;height:19px"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span class="wt">Guia passo a passo</span></label>
+
+    <details class="acc" open=""><summary><div class="st">Introdução rápida<small>Conheça o TYPO em um minuto</small></div><span class="ch">›</span></summary><div class="accbody"><p>O TYPO é uma ferramenta de mentalismo que permite descobrir uma palavra que o participante acredita não ter conseguido digitar. A apresentação faz parecer que o efeito ainda nem começou.</p><p>Peça ao participante que pense em uma palavra e tente digitá-la sem olhar para a tela. Quando ele olhar, verá algo diferente. O celular pode ser guardado, enquanto você já sabe o que ele queria escrever.</p><p>Acontece tudo no próprio celular, sem precisar de internet ou de outro aparelho.</p><p>Se você consegue abrir uma nota e deixar alguém digitar, consegue usar o TYPO.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Visão geral<small>Sua primeira apresentação, do início ao fim</small></div><span class="ch">›</span></summary><div class="accbody"><p>Vamos começar pela apresentação básica.</p><ol><li>Abra as <b>Configurações</b> na engrenagem da tela inicial. Deixe o efeito em <b>Ao pressionar espaço</b>, mantenha a primeira letra e deixe o momento em <b>Sempre</b>.</li><li>Na tela inicial, toque em <b>Apresentar</b>. Uma nota em branco aparece com o teclado.</li><li>Peça ao participante para pensar em uma palavra, digitá-la e pressionar espaço.</li><li>A palavra mudará diante dele. Pegue o aparelho de volta.</li><li>Pressione e segure a nota. A data se transforma na palavra capturada. Solte para voltar à data.</li></ol><p>Isso é tudo para a apresentação básica.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Lendo a revelação<small>A palavra e as melhores sugestões</small></div><span class="ch">›</span></summary><div class="accbody"><p>Pressione e segure a nota a qualquer momento, mesmo enquanto o participante digita. Ao soltar, a data retorna.</p><p>Se a palavra estiver no dicionário, você verá a palavra. Frases curtas também são interpretadas. Se houver letras sem espaços, o app tenta separá-las, como casaverde para casa verde. Em caso de erro de digitação, são mostradas até três sugestões.</p><p>As últimas dez capturas aparecem em Configurações, em Palavras capturadas.</p></div></details>
+
+    <details class="acc"><summary><div class="st">O efeito<small>Como a palavra muda</small></div><span class="ch">›</span></summary><div class="accbody"><p><b>Ao pressionar espaço:</b> troca a palavra inteira por outra de mesmo tamanho. Você escolhe manter a primeira letra ou usar uma diferente.</p><p><b>Cada letra:</b> ao tocar em uma tecla, aparece uma letra vizinha. Escolha esquerda, direita, ambos os lados ou aleatório.</p><p><b>Sugestões falsas:</b> mostra sugestões que não revelam a palavra original. Funciona melhor com a primeira letra desativada.</p><p><b>Sublinhar autocorreção:</b> mostra por alguns instantes uma linha azul sob a palavra substituída.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Quando o efeito acontece<small>Sempre, após uma pausa ou em uma linha</small></div><span class="ch">›</span></summary><div class="accbody"><p><b>Sempre:</b> o efeito fica ativo em todas as palavras.</p><p><b>Após uma pausa:</b> o participante começa digitando normalmente. Quando parar pelo tempo escolhido, a próxima digitação ativa o efeito. Outra pausa faz o teclado voltar ao normal.</p><p><b>Em uma linha:</b> escolha a linha em que o efeito ficará ativo. As demais linhas funcionam normalmente.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Dois participantes<small>Uma pessoa pensa, outra digita sem olhar</small></div><span class="ch">›</span></summary><div class="accbody"><p>Ative o <b>Segundo participante</b> e configure o efeito para uma linha ou uma pausa.</p><p>O participante A começa normalmente. A palavra capturada fica guardada. Depois o participante B usa o mesmo celular e digita de olhos fechados; a palavra de A aparece no lugar da que B tentou digitar.</p><p>Por padrão, B apaga a nota e repete a sequência. Em <b>Continuação</b>, B prossegue em novas linhas. Em <b>Digitação livre para B</b>, basta apagar tudo e começar a digitar.</p><p>A revelação por pressão longa continua disponível.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Discrição<small>Interface, bloqueios e saída</small></div><span class="ch">›</span></summary><div class="accbody"><p><b>Estilo do celular:</b> escolha o estilo do editor de acordo com o aparelho. Use a tecla de acentos para acessar letras como á, ã e ç.</p><p><b>Bloqueios:</b> impeça que o participante insira espaço ou use as sugestões por engano.</p><p><b>Saída:</b> deslize dois dedos para baixo para voltar às configurações. Mantenha a seta de voltar pressionada para ir à tela inicial.</p></div></details>
+
+    <details class="acc"><summary><div class="st">Instalação e atualizações<small>Aplicativo na tela de início</small></div><span class="ch">›</span></summary><div class="accbody"><p>No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. No Android, escolha Instalar aplicativo no menu do navegador.</p><p>As configurações e palavras capturadas ficam somente neste aparelho. Você pode verificar novas versões nas Configurações.</p></div></details><a class="vaultbtn" href="https://fourthfloor.tv/" target="_blank" rel="noopener"><img src="./assets/fourthfloor.png?v=1.0.0" alt="" style="width:24px;height:24px;object-fit:contain;filter:brightness(1.45) saturate(1.2)"><span class="vt">Conhecer a Fourth Floor</span></a>
+
+    <div class="tsec">Créditos</div>
+    <p class="tcred">TYPO, de Lloyd Barnes. Uma ferramenta para explorar a mágica, o mentalismo e o esotérico. Na Fourth Floor, Lloyd ensina sua visão sobre esses temas.</p>
+    <p class="tcred" style="margin-top:8px">Agradecimentos a Ryan Chard pelo efeito de dois participantes.</p>
+  </div>
+</section>
+
+
+<section id="settings" class="screen" dir="ltr">
+  <div class="in">
+    <div class="top"><label role="button" class="back" id="setBack"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">
+      <svg class="ic" viewbox="0 0 24 24" style="stroke-width:2.2"><path d="M15 4.5 7.5 12 15 19.5"></path></svg>Início</label></div>
+    <h1>Configurações</h1>
+
+    <div class="cap">Efeito</div>
+    <div class="grp">
+      <div class="row">Alterar<div class="seg" data-set="fx"><label data-v="space">Ao pressionar espaço</label><label data-v="letter">Cada letra</label></div></div>
+      <div class="row">Manter a primeira letra<label role="button" class="tog" data-tog="keepFirst"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <div class="row" id="rowNb">Aparece como<div class="seg" data-set="nb"><label data-v="left">Esquerda</label><label data-v="right">Direita</label><label data-v="either">Ambos</label><label data-v="random">Aleatório</label></div></div>
+      <div class="row" id="rowUl">Sublinhar autocorreção<label role="button" class="tog" data-tog="underline"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <div class="row">Sugestões falsas<label role="button" class="tog" data-tog="decoy"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+    </div>
+    <div class="foot" id="decoyFoot"></div>
+    <div class="foot" id="fxFoot"></div>
+
+    <div class="cap">Momento do efeito</div>
+    <div class="grp">
+      <div class="row">Ativar efeito<div class="seg" data-set="trig"><label data-v="always">Sempre</label><label data-v="pause">Após uma pausa</label><label data-v="line">Em uma linha</label></div></div>
+      <div class="row" id="rowArm">Ativar após<div class="seg" data-set="armS"><label data-v="5">5s</label><label data-v="10">10s</label><label data-v="15">15s</label><label data-v="20">20s</label></div></div>
+      <div class="row" id="rowRel">Voltar ao normal após<div class="seg" data-set="relS"><label data-v="5">5s</label><label data-v="10">10s</label><label data-v="15">15s</label><label data-v="20">20s</label></div></div>
+      <div class="row" id="rowLine">Linha do efeito<div class="seg" data-set="line"><label data-v="1">1</label><label data-v="2">2</label><label data-v="3">3</label><label data-v="4">4</label><label data-v="5">5</label></div></div>
+    </div>
+    <div class="foot" id="trigFoot"></div>
+
+    <div class="cap">Dois participantes</div>
+    <div class="grp">
+      <div class="row">Segundo participante<label role="button" class="tog" data-tog="twoPp"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <div class="row" id="rowCont">Continuação<label role="button" class="tog" data-tog="twoCont"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <div class="row" id="rowFree">Digitação livre para B<label role="button" class="tog" data-tog="twoFree"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+    </div>
+    <div class="foot" id="twoFoot"></div>
+
+    <div class="cap">Bloqueios</div>
+    <div class="grp">
+      <div class="row">Bloquear espaço<label role="button" class="tog" data-tog="lockSpace"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <div class="row">Bloquear sugestões<label role="button" class="tog" data-tog="lockQT"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+    </div>
+    <div class="foot">As teclas bloqueadas respondem ao toque, mas não inserem caracteres. Ideal para digitar de olhos fechados. As frases funcionam mesmo com o espaço bloqueado: o app separa as palavras na revelação (casaverde vira casa verde). Pressionar retorno ou concluir confirma a palavra.</div>
+
+    <div class="cap">Ajustes do celular</div>
+    <div class="grp">
+      <div class="row">Estilo do celular<div class="seg" data-set="platform"><label data-v="ios">iPhone</label><label data-v="android">Android</label></div></div>
+      <div class="row">Formato da data<div class="seg" data-set="region"><label data-v="uk">12 de novembro</label><label data-v="us">12/11</label></div></div>
+      <div class="row">Relógio<div class="seg" data-set="clock"><label data-v="12">12 horas</label><label data-v="24">24 horas</label></div></div>
+      <div class="row" id="rowKbRaise">Elevar teclado<div class="seg" data-set="kbRaise"><label data-v="0">Desativado</label><label data-v="20">Baixo</label><label data-v="40">Médio</label><label data-v="60">Alto</label></div></div>
+      <div class="row">Resposta tátil do teclado<label role="button" class="tog" data-tog="haptics"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <label role="button" class="row linkrow" id="hapTest"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">Toque para testar a vibração</label>
+    </div>
+    <div class="foot">O tema claro ou escuro acompanha seu celular automaticamente. Ajuste o relógio de acordo com sua preferência. Os estilos de celular adaptam o editor e o teclado.</div>
+
+    <div class="cap">Revelação</div>
+    <div class="grp">
+      <div class="row">Tempo ao pressionar<div class="seg" data-set="hold"><label data-v="450">Curto</label><label data-v="700">Médio</label><label data-v="1100">Longo</label></div></div>
+    </div>
+
+    <div class="cap">Modo de abertura</div>
+    <div class="grp">
+      <div class="row">Abrir pela tela de início<label role="button" class="tog" data-tog="launch"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"></label></div>
+      <label role="button" class="row linkrow" id="homeUp"><input type="checkbox" switch="" class="hap-sw" tabindex="-1"><span id="homeUpT">Importar tela de início</span></label>
+      <input type="file" id="homeFile" accept="image/*" hidden="">
+      <div class="row" id="homeThumbRow" style="display:none"><span style="color:var(--hSub)">Sua tela de início</span><img id="homeThumb" alt="" style="width:40px;height:84px;object-fit:cover;border-radius:7px;border:1px solid var(--hLine)"></div>
+      <label role="button" class="row linkrow" id="homeRemove" style="display:none;color:#ff3b30"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">Remover tela de início</label>
+    </div>
+    <div class="foot" id="launchFoot"></div>
+
+    <div class="cap">Palavras capturadas</div>
+    <div class="grp caps" id="capList"></div>
+    <div class="grp"><label role="button" class="row danger" id="clearCaps"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">Limpar palavras capturadas</label></div>
+
+    <div class="cap">Como funciona</div>
+    <div class="grp howto"><b>1.</b> Toque em Apresentar para abrir uma nota em branco.<br><b>2.</b> O participante digita uma palavra ou frase e pressiona espaço ou retorno.<br><b>3.</b> Pressione e segure a nota. A data se transforma na palavra capturada; solte para restaurá-la.<br><b>4.</b> Deslize dois dedos para baixo ou mantenha a seta de voltar pressionada para sair.</div>
+  <div class="cap">Atualizações</div><div class="grp"><div class="row"><span>Versão instalada</span><span class="t" id="versionText">v1.0.0</span></div><div class="row"><span id="updateState" role="status">Verificando…</span></div><button class="row linkrow update-action" id="checkUpdatesBtn" type="button">Verificar</button><button class="row linkrow update-action" id="updateBtn" type="button" disabled>Atualizar aplicativo</button></div></div>
+</section>
+
+
+<section id="notes" class="screen">
+  <div class="topfade"></div>
+  <div class="nav">
+    <div class="circ glass" id="nBack"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:2.3"><path d="M14.5 4.8 7.6 12l6.9 7.2"></path></svg></div>
+    <span class="editor-name">TYPO · Notas</span><div class="navR">
+      <div class="pill glass">
+        <div class="b"><svg class="ic" viewbox="0 0 24 24"><path d="M12 3.2v11.6M7.8 7.2 12 3l4.2 4.2"></path><path d="M8.6 10.2H7A1.8 1.8 0 0 0 5.2 12v7.2A1.8 1.8 0 0 0 7 21h10a1.8 1.8 0 0 0 1.8-1.8V12A1.8 1.8 0 0 0 17 10.2h-1.6"></path></svg></div>
+        <div class="b"><svg class="ic" viewbox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5.5" cy="12" r="1.75"></circle><circle cx="12" cy="12" r="1.75"></circle><circle cx="18.5" cy="12" r="1.75"></circle></svg></div>
+      </div>
+      <div class="circ" id="nDone"><svg class="ic" viewbox="0 0 24 24"><path d="M5.2 12.6l4.4 4.4 9.2-10"></path></svg></div>
+    </div>
+  </div>
+  <div class="navA">
+    <div class="aBtn" id="nBackA"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:2"><path d="M20 12H5M11 5l-7 7 7 7"></path></svg></div>
+    <span class="editor-name">TYPO · Notas</span><div class="aSp"></div>
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.8"><path d="M14.5 3.5l6 6-2.4.9-2.3 3.4-5.6-5.6 3.4-2.3zM9.9 9.9 4.5 19.5"></path></svg></div>
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.8"><path d="M12 4a5 5 0 0 1 5 5v3l1.6 3H5.4L7 12V9a5 5 0 0 1 5-5zM9.6 19a2.4 2.4 0 0 0 4.8 0"></path></svg></div>
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.8"><rect x="4" y="4.5" width="16" height="3.5"></rect><path d="M5.3 8v11.5h13.4V8M10 12h4"></path></svg></div>
+  </div>
+  <div class="bbarA">
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:2"><path d="M12 5v14M5 12h14"></path></svg></div>
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><path d="M12 3a9 9 0 1 0 0 18 2 2 0 0 0 2-2 1.9 1.9 0 0 1 1.9-1.9H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"></path><circle cx="7.6" cy="11.4" r="1" fill="currentColor" stroke="none"></circle><circle cx="12" cy="8.2" r="1" fill="currentColor" stroke="none"></circle><circle cx="16.4" cy="11.4" r="1" fill="currentColor" stroke="none"></circle></svg></div>
+    <div class="aEdited" id="nEdited">Editado</div>
+    <div class="aBtn"><svg class="ic" viewbox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="12" cy="5.5" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="12" cy="18.5" r="1.7"></circle></svg></div>
+  </div>
+  <div id="scroller"><div id="nDate"></div><div id="ed"></div></div>
+  <div id="reveal"></div>
+
+  <div id="fmt" class="glass">
+    <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><rect x="3.5" y="5" width="17" height="14" rx="2.5"></rect><path d="M3.5 9.7h17M3.5 14.3h17M9.2 5v14M14.8 5v14"></path></svg></div>
+    <div class="b"><span class="aa">Aa</span></div>
+    <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><circle cx="5.6" cy="6.5" r="2.4"></circle><circle cx="5.6" cy="12" r="2.4"></circle><circle cx="5.6" cy="17.5" r="2.4"></circle><path d="M11 6.5h9.5M11 12h9.5M11 17.5h9.5"></path></svg></div>
+    <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><g transform="rotate(42 12 12)"><path d="M15.6 7v8.6a3.6 3.6 0 0 1-7.2 0V6.2a2.5 2.5 0 0 1 5 0v9.1a1.4 1.4 0 0 1-2.8 0V7.6"></path></g></svg></div>
+    <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><circle cx="12" cy="12" r="9.2"></circle><path d="M12 5.6 15 13.6H9z"></path><path d="M9.2 13.6l.7 4.3M14.8 13.6l-.7 4.3"></path></svg></div>
+  </div>
+
+  <div id="bbar">
+    <div class="pill glass">
+      <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><circle cx="5.6" cy="6.5" r="2.4"></circle><circle cx="5.6" cy="12" r="2.4"></circle><circle cx="5.6" cy="17.5" r="2.4"></circle><path d="M11 6.5h9.5M11 12h9.5M11 17.5h9.5"></path></svg></div>
+      <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><g transform="rotate(42 12 12)"><path d="M15.6 7v8.6a3.6 3.6 0 0 1-7.2 0V6.2a2.5 2.5 0 0 1 5 0v9.1a1.4 1.4 0 0 1-2.8 0V7.6"></path></g></svg></div>
+      <div class="b"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><circle cx="12" cy="12" r="9.2"></circle><path d="M12 5.6 15 13.6H9z"></path><path d="M9.2 13.6l.7 4.3M14.8 13.6l-.7 4.3"></path></svg></div>
+    </div>
+    <div class="circ glass"><svg class="ic" viewbox="0 0 24 24" style="stroke-width:1.7"><path d="M19.2 12.8v5.7a1.9 1.9 0 0 1-1.9 1.9H6.1a1.9 1.9 0 0 1-1.9-1.9V7.3a1.9 1.9 0 0 1 1.9-1.9h6"></path><path d="M17.6 3.9a1.7 1.7 0 0 1 2.5 2.5l-7.9 7.9-3.3.8.8-3.3z"></path></svg></div>
+  </div>
+
+  <div id="kb">
+    <div id="qt"></div>
+    <div id="keys"></div>
+    <div id="kbfoot">
+      <svg class="ic" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9.3"></circle><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"></path><circle cx="9" cy="9.6" r=".9" fill="currentColor"></circle><circle cx="15" cy="9.6" r=".9" fill="currentColor"></circle></svg>
+      <svg class="ic" viewbox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"></rect><path d="M5.6 11.3a6.4 6.4 0 0 0 12.8 0M12 17.7v3.3"></path></svg>
+    </div>
+    <div id="pop"><svg><path></path></svg><div class="ch"> </div></div>
+  </div>
+</section>
+
+
+
+
+
+<div id="launchOv" aria-hidden="true"></div>
+
+
+
+
+
+<script src="./engine.js?v=1.0.0" defer></script>
+<script src="./app.js?v=1.0.0" defer></script>
+</body></html>

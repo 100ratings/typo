@@ -1,0 +1,617 @@
+/* TYPO PT-BR | versão de demonstração local para revisão do autor. */
+'use strict';
+const VERSION='1.0.0';
+const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
+const saveS=()=>LS.set('typo.settings',S);
+let CAPS=LS.get('typo.captures',[]).filter(c=>c&&typeof c.o==='string');let CUR=null;
+const normSp=s=>s.replace(/\s+/g,' ').trim();
+function entryUpdate(){if(!CUR)return;const t=trickText();if(!t.o)return;if(!CUR.saved){CUR.saved=true;CAPS.unshift(CUR);CAPS=CAPS.slice(0,50)}if(CUR.o===t.o&&CUR.r===t.r)return;CUR.o=t.o;CUR.r=t.r;CUR.read=null;LS.set('typo.captures',CAPS);const c=CUR;const raw=c.o;setTimeout(()=>{if(c.o===raw){c.read=reading(raw);LS.set('typo.captures',CAPS)}},30);}
+const $=s=>document.querySelector(s);
+const HAP='<input type="checkbox" switch class="hap-sw" tabindex="-1">';
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};
+const mqDark=matchMedia('(prefers-color-scheme: dark)');const isDark=()=>mqDark.matches;
+const notHap=e=>e.target.classList&&e.target.classList.contains('hap-sw');
+function fitHeight(){} // CSS 100dvh / Safe Areas, no screen-height heuristic.
+function setRoot(c){document.documentElement.style.backgroundColor=c;document.body.style.backgroundColor=c;$('#sampler').style.backgroundColor=c;document.querySelector('meta[name=theme-color]').content=c;}
+function screenColor(id){return id==='settings'||id==='tutorial'?(isDark()?'#000000':'#f2f2f7'):(isDark()?'#000000':'#ffffff')}
+let current='home';
+function show(id){current=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));setRoot(screenColor(id));if(id==='settings')renderSettings();}
+mqDark.addEventListener&&mqDark.addEventListener('change',()=>{applyNotesTheme();setRoot(screenColor(current))});
+$('#perform').addEventListener('click',e=>{if(notHap(e)||!ready)return;startPerform()});
+/* ===== Launch mode: fake home screen that zooms into the note ===== */
+let HOMEIMG=null;
+const idbKV=(()=>{ let dbp;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{ const r=indexedDB.open('typo',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }));
+  return {
+    get:k=>open().then(db=>new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>rej(q.error); })),
+    set:(k,v)=>open().then(db=>new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); })),
+    del:k=>open().then(db=>new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').delete(k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }))
+  };
+})();
+idbKV.get('home').then(v=>{ HOMEIMG=v||null; if(current==='settings') renderLaunch(); }).catch(()=>{});
+
+function startPerform(){ if(S.launch && HOMEIMG){ showLaunch(); } else { perform(); } }
+
+function readImageFile(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
+function downscaleImg(dataUrl, maxW){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const sc=Math.min(1, maxW/img.width); const w=Math.round(img.width*sc), h=Math.round(img.height*sc); const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); try{ res(c.toDataURL('image/jpeg',0.85)); }catch(e){ res(dataUrl); } }; img.onerror=()=>res(dataUrl); img.src=dataUrl; }); }
+
+(function(){ const hf=$('#homeFile'); if(!hf) return;
+  $('#homeUp').addEventListener('click',e=>{ if(notHap(e))return; hf.click(); });
+  hf.addEventListener('change',async e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return;
+    try{ const raw=await readImageFile(f); const small=await downscaleImg(raw, Math.min(1400, Math.round((window.devicePixelRatio||2)*window.innerWidth)));
+      HOMEIMG=small; await idbKV.set('home',small); if(!S.launch){ S.launch=true; saveS(); } }catch(err){}
+    hf.value=''; if(current==='settings') renderSettings(); });
+  $('#homeRemove').addEventListener('click',async e=>{ if(notHap(e))return; HOMEIMG=null; try{ await idbKV.del('home'); }catch(err){} if(current==='settings') renderSettings(); });
+})();
+
+function renderLaunch(){
+  const has=!!HOMEIMG, th=$('#homeThumb'); if(th&&has) th.src=HOMEIMG;
+  const tr=$('#homeThumbRow'); if(tr) tr.style.display=has?'':'none';
+  const rm=$('#homeRemove'); if(rm) rm.style.display=has?'':'none';
+  const up=$('#homeUpT'); if(up) up.textContent=has?'Substituir tela de início':'Importar tela de início';
+  const f=$('#launchFoot'); if(f) f.textContent = !S.launch ? 'Desativado. Apresentar abre a nota diretamente.'
+    : (has ? 'Apresentar abre primeiro a imagem da tela de início. Toque para entrar na nota.'
+           : 'Importe uma captura da tela de início do aparelho usado na apresentação.');
+}
+
+function showLaunch(){ const ov=$('#launchOv'); ov.style.backgroundImage='url("'+HOMEIMG+'")'; ov.classList.remove('opening'); ov.classList.add('show'); ov.onpointerdown=onLaunchTap; }
+function onLaunchTap(e){ e.preventDefault(); const ov=$('#launchOv'); ov.onpointerdown=null;
+  const ox=(e.clientX/window.innerWidth*100), oy=(e.clientY/window.innerHeight*100);
+  perform();
+  const n=notes; n.style.transformOrigin=ox+'% '+oy+'%'; n.classList.add('zoomwrap','zoomstart');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ ov.classList.add('opening'); n.classList.remove('zoomstart'); }));
+  setTimeout(()=>{ ov.classList.remove('show','opening'); ov.style.backgroundImage=''; n.classList.remove('zoomwrap'); n.style.transformOrigin=''; n.style.transform=''; }, 480);
+}
+
+$('#toSettings').addEventListener('click',e=>{if(!notHap(e))show('settings')});
+$('#toTutorial').addEventListener('click',e=>{if(!notHap(e))show('tutorial')});
+$('#tutBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
+$('#setBack').addEventListener('click',e=>{if(!notHap(e))show('home')});
+function renderSettings(){
+ document.querySelectorAll('.seg').forEach(seg=>{const key=seg.dataset.set;seg.querySelectorAll('label').forEach(l=>{if(!l.querySelector('.hap-sw'))l.insertAdjacentHTML('afterbegin',HAP);l.setAttribute('role','button');l.classList.toggle('sel',String(S[key])===l.dataset.v);})});
+ document.querySelectorAll('.tog').forEach(t=>t.classList.toggle('on',!!S[t.dataset.tog]));
+ $('#decoyFoot').textContent=S.decoy?'As sugestões mostram palavras falsas, sem revelar a palavra original.':'As sugestões funcionam normalmente.';
+ $('#rowNb').classList.toggle('hide',S.fx!=='letter');$('#rowUl').classList.toggle('hide',S.fx!=='space');
+ $('#fxFoot').textContent=S.fx==='space'?'Ao pressionar espaço ou retorno, a palavra é substituída por outra de mesmo tamanho, '+(S.keepFirst?'com a mesma primeira letra.':'com uma primeira letra diferente.'):'Cada letra aparece como '+({left:'a letra da esquerda',right:'a letra da direita',either:'uma tecla vizinha',random:'uma letra aleatória'}[S.nb])+'.'+(S.keepFirst?' A primeira letra não muda.':'');
+ $('#rowCont').classList.toggle('hide',!S.twoPp||S.twoFree);$('#rowFree').classList.toggle('hide',!S.twoPp);
+ $('#twoFoot').textContent=!S.twoPp?'O participante A digita normalmente; pressione e segure a nota para revelar.':S.twoFree?'B apaga a nota e digita livremente; a palavra de A aparece.':S.twoCont?'B continua nas próximas linhas; na linha do efeito aparece a palavra de A.':'B apaga a nota e repete a sequência; no momento do efeito aparece a palavra de A.';
+ $('#rowArm').classList.toggle('hide',S.trig!=='pause');$('#rowRel').classList.toggle('hide',S.trig!=='pause');$('#rowLine').classList.toggle('hide',S.trig!=='line');$('#rowKbRaise').classList.toggle('hide',S.platform!=='android');
+ $('#trigFoot').textContent=S.trig==='always'?'O efeito fica ativo sempre.':S.trig==='pause'?`A digitação começa normalmente. Após ${S.armS} segundos de pausa, o efeito é ativado. Outra pausa de ${S.relS} segundos encerra o efeito.`:`O efeito acontece na linha ${S.line}. As demais linhas funcionam normalmente.`;
+ renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
+ list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=ready?(c.read||reading(c.o)):{alts:[c.o]};const alts=rd.alts.filter(a=>a!==c.o);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(c.o)}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
+}
+document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',e=>{const l=e.target.closest('label');if(!l||notHap(e))return;S[seg.dataset.set]=l.dataset.v;if(S.trig==='always'&&S.twoPp)S.trig='line';saveS();renderSettings()}));
+document.querySelectorAll('.tog').forEach(t=>t.addEventListener('click',e=>{if(notHap(e))return;S[t.dataset.tog]=!S[t.dataset.tog];if(S.twoPp&&S.trig==='always')S.trig='line';saveS();renderSettings()}));
+$('#clearCaps').addEventListener('click',e=>{if(notHap(e))return;CAPS=[];LS.set('typo.captures',CAPS);renderSettings()});
+$('#hapTest').addEventListener('click',e=>{if(!notHap(e))vib(20)});
+function neighbour(c){const lc=c.toLowerCase();let out=lc;const f=_strip(lc);if(S.nb==='random'){do{out=PT_ALPHA[Math.floor(Math.random()*PT_ALPHA.length)]}while(out===lc)}else{for(const r of PT_ROWS){const i=r.indexOf(lc)>=0?r.indexOf(lc):r.indexOf(f);if(i<0)continue;const l=r[i-1],rr=r[i+1];out=S.nb==='left'?l||rr:S.nb==='right'?rr||l:l&&rr?(Math.random()<.5?l:rr):l||rr;break}}return c===lc?out:out.toUpperCase()}
+/* ============ NOTE MODEL ============
+   text = what the note shows. real = what the spectator actually pressed.
+   They always stay the same length, character for character, so deleting keeps them aligned. */
+/* tm[i] is true when character i was typed while the trick was live. Only those characters are ever
+   recorded; normal typing is never logged. */
+let tm=[], phase='normal', lastKeyAt=0, hadNormal=false, trickUsed=false, trickChars=0;
+let prevTrick=false, trkCount=0, secretWord='', forceIdx=0, freeForce=false;   // two participant state
+
+function trickState(){
+  if(S.trig==='line'){ const ln=text.split('\n').length; return (S.twoPp && S.twoCont) ? (ln % (+S.line) === 0) : (ln === (+S.line)); }
+  if(S.trig!=='pause') return true;
+  const idle=Date.now()-lastKeyAt;
+  if(phase==='normal' && !trickUsed && hadNormal && idle>=S.armS*1000) phase='trick';
+  else if(phase==='trick' && trickChars>0 && idle>=S.relS*1000){ phase='normal'; hadNormal=false; trickUsed = S.twoPp ? false : true; }
+  return phase==='trick';
+}
+/* rising edge of the trick marks a new participant's secret session */
+function tickTrick(){
+  const tr=trickState();
+  if(tr && !prevTrick){ trkCount++; if(S.twoPp && trkCount>=2) forceIdx=0; else if(S.twoPp && trkCount===1) secretWord=''; }
+  prevTrick=tr; return tr;
+}
+const forcing = () => S.twoPp && secretWord.trim() && trkCount>=2 && prevTrick;
+function keyTouched(tr,letter){ lastKeyAt=Date.now(); if(letter){ if(tr) trickChars++; else hadNormal=true } }
+function trickText(){
+  let o='', r='';
+  for(let i=0;i<real.length;i++){ if(tm[i]){ o+=real[i]; r+=text[i] } else { o+=' '; r+=' ' } }
+  return { o:normSp(o), r:normSp(r) };
+}
+let text='', real='', marks=[], editing=false, shift=false, caps=false, mode='abc', lastSpace=0, lastShiftTap=0, userShiftOff=false;
+
+function commitWord(){ const r=swapWord(); entryUpdate(); return r }
+function swapWord(){
+  const m=text.match(/(\S+)$/); if(!m) return false;
+  const start=text.length-m[1].length;
+  const shownTok=text.slice(start), realTok=real.slice(start);if(shownTok!==realTok&&S.fx==='space')return false;
+  const p=realTok.match(/^([^\p{L}]*)([\p{L}]+)([^\p{L}]*)$/u);
+  if(!p) return false;
+  const [,lead,core]=p;
+  if(S.fx==='letter' || !tm[start+lead.length]) return false;
+  const rep=pickReplacement(core,S.keepFirst);
+  const out=rep?matchCase(core,rep):null;
+  if(!out) return false;
+  const s=start+lead.length;
+  text=text.slice(0,s)+out+text.slice(s+core.length);
+  if(S.underline){ const mk={s,e:s+out.length,id:String(Math.random()).slice(2)}; marks.push(mk); setTimeout(()=>fadeMark(mk),2600) }
+  return true;
+}
+function fadeMark(mk){
+  const el=document.querySelector(`[data-mk="${mk.id}"]`);
+  if(el){ el.classList.add('fade'); setTimeout(()=>{marks=marks.filter(x=>x!==mk);render()},1300) }
+  else marks=marks.filter(x=>x!==mk);
+}
+function autoShift(){
+  if(caps) return;
+  shift = !userShiftOff && (text==='' || /[.!?]\s+$/.test(text) || /\n$/.test(text));
+}
+
+/* ============ RENDER ============ */
+const ed=$('#ed'), scroller=$('#scroller');
+function render(){
+  marks=marks.filter(m=>m.e<=text.length);
+  const lines=[]; let buf='', open=null;
+  const markAt=i=>marks.find(m=>i>=m.s&&i<m.e);
+  for(let i=0;i<text.length;i++){
+    const m=markAt(i);
+    if(open && m!==open){ buf+='</span>'; open=null }
+    const ch=text[i];
+    if(ch==='\n'){ if(open){buf+='</span>';open=null} lines.push(buf); buf=''; continue }
+    if(m && !open){ buf+=`<span class="ac" data-mk="${m.id}">`; open=m }
+    buf+=esc(ch);
+  }
+  if(open) buf+='</span>';
+  lines.push(buf);
+  ed.innerHTML = lines.map((l,i)=>{
+    const last=i===lines.length-1;
+    return `<div class="${i===0?'t':'b'}">${l}${last?'<span class="caret blink" id="caret"></span>':''}${(!l&&!last)?'<br>':''}</div>`;
+  }).join('');
+  kickCaret(); renderQT(); updateShiftKey(); keepCaretVisible();
+}
+let caretT;
+function kickCaret(){
+  const c=$('#caret'); if(!c) return;
+  c.classList.remove('blink'); clearTimeout(caretT);
+  caretT=setTimeout(()=>{const c2=$('#caret'); c2&&c2.classList.add('blink')},520);
+}
+function keepCaretVisible(){
+  const c=$('#caret'); if(!c||!editing) return;
+  const cr=c.getBoundingClientRect();
+  const fr=$('#fmt').getBoundingClientRect();
+  const limit=(fr.height?fr.top:$('#kb').getBoundingClientRect().top)-16;
+  if(cr.bottom>limit) scroller.scrollTop += cr.bottom-limit;
+}
+
+/* ============ QUICKTYPE (three slots built once, only their text changes) ============ */
+let qtWords=['','',''];
+const curly=s=>s.replace(/'/g,'’');
+function buildQT(){
+  $('#qt').innerHTML=[0,1,2].map(i=>`${i?'<div class="sep"></div>':''}<label class="s" data-i="${i}">${S.haptics?HAP:''}<span></span></label>`).join('');
+}
+function renderQT(){
+  const m=text.match(/([\p{L}']+)$/u);
+  let slots;
+  if(!m){
+    const start = text==='' || /[.!?]\s+$/.test(text) || /\n$/.test(text);
+    slots = /\S$/.test(text) ? [['',''],['',''],['','']]
+          : start ? [['Eu','Eu'],['O','O'],['A','A']] : [['eu','eu'],['que','que'],['e','e']];
+  } else {
+    const frag=m[1], lw=frag.toLowerCase(), sl=_strip(lw);
+    const pool=completions(frag);
+    const comp=pool.slice(0,2).map(w=>{const c=matchCase(frag,w);return [c,c]});
+    while(comp.length<2) comp.push(['','']);
+    slots=[[S.platform==='android'?frag:`“${curly(frag)}”`,frag],comp[0],comp[1]];
+  }
+  if(S.decoy && trickState()){
+    const shownFrag=(text.match(/(\S+)$/)||[''])[0];
+    const realFrag=(real.match(/([\p{L}']+)$/u)||[''])[0];
+    const seedM=shownFrag.match(/[\p{L}]/u); const seed=seedM?seedM[0]:'';
+    const ds=decoys(realFrag.length||shownFrag.length||5, realFrag, seed).map(w=>matchCase(shownFrag||w,w));
+    const d0 = shownFrag || ds[0] || '';
+    const q0 = d0 ? (S.platform==='android'?d0:`“${curly(d0)}”`) : '';
+    slots=[[q0,''],[ds[0]||'',''],[ds[1]||'','']];
+  }
+  qtWords=slots.map(s=>s[1]);
+  document.querySelectorAll('#qt .s span').forEach((sp,i)=>{ if(sp.textContent!==slots[i][0]) sp.textContent=slots[i][0] });
+}
+$('#qt').addEventListener('pointerdown',e=>{const s=e.target.closest('.s'); if(s&&qtWords[s.dataset.i]) s.classList.add('dn')});
+$('#qt').addEventListener('pointerup',e=>{
+  const s=e.target.closest('.s'); document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn'));
+  if(!s) return; const w=qtWords[s.dataset.i]; if(!w) return;
+  const tr=tickTrick();
+  if(tr && S.lockQT) return;       // highlights like a real tap, then does nothing
+  const fragLen=(text.match(/[\p{L}']*$/u)||[''])[0].length;
+  text=text.slice(0,text.length-fragLen)+w; real=real.slice(0,real.length-fragLen)+w;
+  tm.length=text.length-w.length; for(let i=0;i<w.length;i++) tm.push(tr); keyTouched(tr,true);
+  commitWord(); text+=' '; real+=' '; tm.push(tr); userShiftOff=false; autoShift(); render();
+});
+$('#qt').addEventListener('pointercancel',()=>document.querySelectorAll('#qt .s.dn').forEach(x=>x.classList.remove('dn')));
+
+/* ============ KEYBOARD ============ */
+const ICON={
+  enter:'<svg class="ic" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 9l-4 4 4 4"/><path d="M5 13h10a4 4 0 0 0 4-4V6"/></svg>',
+  shift:'<svg class="ic" viewBox="0 0 24 24"><path class="arrow" d="M12 3.2 3.6 11.9h4.6v5.6a1 1 0 0 0 1 1h5.6a1 1 0 0 0 1-1v-5.6h4.6z"/><path class="bar" d="M8.4 21h7.2" stroke-width="2"/></svg>',
+  del:'<svg class="ic" viewBox="0 0 24 24"><path d="M9 5.2h10.3a1.8 1.8 0 0 1 1.8 1.8v10a1.8 1.8 0 0 1-1.8 1.8H9L2.9 12z"/><path d="M11.6 9.3l5.4 5.4M17 9.3l-5.4 5.4"/></svg>'
+};
+const LAY={
+  abc:['qwertyuiop','asdfghjkl','zxcvbnm'],
+  num:['1234567890','-/:;()£&@"',".,?!'"],
+  sym:['[]{}#%^*+=','_\\|~<>€$¥•',".,?!'"]
+};
+let KEYS=[], kbH=0;
+const keysEl=$('#keys');
+const POOL=[]; // label elements are reused, never thrown away, so a finger is never left on a removed node
+function poolEl(i){
+  while(POOL.length<=i){
+    const l=document.createElement('label'); l.className='k';
+    l.innerHTML=`${S.haptics?HAP:''}<div class="v"></div>`;
+    keysEl.appendChild(l); POOL.push(l);
+  }
+  return POOL[i];
+}
+function syncPoolHaptics(){
+  POOL.forEach(l=>{ const sw=l.querySelector('.hap-sw');
+    if(S.haptics&&!sw) l.insertAdjacentHTML('afterbegin',HAP); else if(!S.haptics&&sw) sw.remove() });
+}
+function buildKB(){
+  const W=Math.min($('#kb').clientWidth||window.innerWidth,430), side=3, gap=5, kh=window.innerHeight<510?29:42, pitch=kh+12, top=8;   // cap to a phone width so the keyboard stays phone sized on wide/foldable screens (iPhone Duo unfolded)
+  const keys=[];
+  const isHeb=false;
+  const rows=mode==='abc'?PT_ROWS:mode==='acc'?['áàâãéêíóôõ','úüç.,!?-@','()/:;']:LAY[mode];
+  const cols=Math.max(10, rows[0].length, rows[1].length);
+  const kw=(W-2*side-(cols-1)*gap)/cols;
+  const add=(id,label,type,x,y,w,cls)=>keys.push({id,label,type,x,y,w,h:kh,cls:cls||''});
+  const fw=Math.round(kw*1.27), y2=top+2*pitch;
+  if(isHeb && mode==='abc'){
+    const r0=[...rows[0]], x0a=(W-(r0.length*kw+(r0.length-1)*gap))/2;
+    r0.forEach((c,i)=>add(c,c,'char',x0a+i*(kw+gap),top,kw));
+    [...rows[1]].forEach((c,i)=>add(c,c,'char',side+i*(kw+gap),top+pitch,kw));
+    const r2=[...rows[2]], dkw=(W-2*side-fw-gap-(r2.length-1)*gap)/r2.length;
+    r2.forEach((c,i)=>add(c,c,'char',side+i*(dkw+gap),y2,dkw));
+    add('del','','del',W-side-fw,y2,fw,'fn');
+  } else {
+    [...rows[0]].forEach((c,i)=>add(c,c,'char',side+i*(kw+gap),top,kw));
+    const r1=[...rows[1]];
+    if(r1.length===9){ const x0=(W-(9*kw+8*gap))/2; r1.forEach((c,i)=>add(c,c,'char',x0+i*(kw+gap),top+pitch,kw)) }
+    else r1.forEach((c,i)=>add(c,c,'char',side+i*(kw+gap),top+pitch,kw));
+    if(mode==='abc'||mode==='acc'){
+      add('shift','','shift',side,y2,fw,'fn shift');
+      const r2=[...rows[2]], x0=(W-(r2.length*kw+(r2.length-1)*gap))/2;
+      r2.forEach((c,i)=>add(c,c,'char',x0+i*(kw+gap),y2,kw));
+    } else {
+      add('mode2',mode==='num'?'#+=':'123','mode2',side,y2,fw,'fn');
+      const inner=W-2*(side+fw+gap*2.5), w5=(inner-4*gap)/5, x0=side+fw+gap*2.5;
+      [...rows[2]].forEach((c,i)=>add(c,c,'char',x0+i*(w5+gap),y2,w5,'wide'));
+    }
+    add('del','','del',W-side-fw,y2,fw,'fn');
+  }
+  const y3=top+3*pitch;
+  const unit=Math.round(kw*1.7);const fn=Math.round(kw*1.75);const accentW=Math.round(kw*1.4);const spaceX=side+unit+gap+accentW+gap;
+  add('mode',mode==='abc'?'123':'ABC','mode',side,y3,unit,'fn');
+  add('accent',mode==='acc'?'ABC':'áé','accent',side+unit+gap,y3,accentW,'fn');
+  add('space','espaço','space',spaceX,y3,W-side-fn-gap-spaceX,'wide');
+  add('ret','retorno','ret',W-side-fn,y3,fn,'fn');
+  const byRow={}; keys.forEach(k=>(byRow[k.y]||(byRow[k.y]=[])).push(k));
+  const ys=Object.keys(byRow).map(Number).sort((a,b)=>a-b);
+  ys.forEach((y,ri)=>{
+    const row=byRow[y].sort((a,b)=>a.x-b.x);
+    row.forEach((k,i)=>{
+      k.hx=i===0?0:(row[i-1].x+row[i-1].w+k.x)/2;
+      k.hr=i===row.length-1?W:(k.x+k.w+row[i+1].x)/2;
+      k.hy=ri===0?0:y-(pitch-kh)/2;
+      k.hb=ri===ys.length-1?y+kh+12:y+kh+(pitch-kh)/2;
+    });
+  });
+  KEYS=keys;
+  keysEl.style.height=(top+3*pitch+kh+6)+'px';
+  keys.forEach((k,i)=>{
+    const l=poolEl(i); k.el=l;
+    l.className=`k ${k.cls}`; l.dataset.i=i; l.style.display='block';
+    l.style.cssText=`left:${k.hx}px;top:${k.hy}px;width:${k.hr-k.hx}px;height:${k.hb-k.hy}px`;
+    const v=l.querySelector('.v');
+    v.style.cssText=`left:${k.x-k.hx}px;top:${k.y-k.hy}px;width:${k.w}px;height:${k.h}px`;
+    const inner = k.type==='shift'?ICON.shift : k.type==='del'?ICON.del : (k.type==='ret'&&S.platform==='android')?ICON.enter : `<span>${esc(k.label)}</span>`;
+    if(v.dataset.c!==inner){ v.innerHTML=inner; v.dataset.c=inner }
+  });
+  for(let i=keys.length;i<POOL.length;i++) POOL[i].style.display='none';
+  $('#kbfoot').style.height=`calc(env(safe-area-inset-bottom, 0px) + ${S.platform==='android'?12+(+S.kbRaise||0):24}px)`;
+  updateShiftKey(); layoutAboveKB();
+}
+function updateShiftKey(){
+  const up=shift||caps;
+  KEYS.forEach(k=>{
+    if(k.type==='char'&&(mode==='abc'||mode==='acc')){
+      const s=k.el.querySelector('.v span'), t=up?k.label.toUpperCase():k.label;
+      if(s.textContent!==t) s.textContent=t;
+      k.el.classList.toggle('lc',!up);
+    }
+    if(k.type==='shift'){ k.el.classList.toggle('on',shift&&!caps); k.el.classList.toggle('lock',caps) }
+  });
+}
+function layoutAboveKB(){
+  kbH=$('#kb').offsetHeight;
+  $('#fmt').style.bottom=(kbH+8)+'px';
+  scroller.style.paddingBottom=(kbH+80)+'px';
+}
+
+/* popup balloon: one persistent element, only its geometry and letter change */
+const popEl=$('#pop'), popSvg=popEl.querySelector('svg'), popPath=popEl.querySelector('path'), popCh=popEl.querySelector('.ch');
+function showPop(k){
+  const W=window.innerWidth;
+  if(S.platform==='android'){
+    const ext=Math.min(8,k.w*.18), bh=46, gap2=5;
+    let left=-ext,right=k.w+ext;
+    if(k.x+left<2){const d=2-(k.x+left);left+=d;right+=d}
+    if(k.x+right>W-2){const d=(k.x+right)-(W-2);left-=d;right-=d}
+    const H=bh, r=8, bw=right-left;
+    popPath.setAttribute('d',`M${left+r} 0H${right-r}Q${right} 0 ${right} ${r}V${H-r}Q${right} ${H} ${right-r} ${H}H${left+r}Q${left} ${H} ${left} ${H-r}V${r}Q${left} 0 ${left+r} 0Z`);
+    popSvg.setAttribute('width',bw);popSvg.setAttribute('height',H);popSvg.setAttribute('viewBox',`${left} 0 ${bw} ${H}`);
+    popEl.style.left=(k.x+left)+'px';popEl.style.top=(keysEl.offsetTop+k.y-H-gap2)+'px';
+    popEl.style.width=bw+'px';popEl.style.height=H+'px';
+    popCh.style.top=((H-28)/2)+'px';
+    popCh.firstChild.data=(shift||caps)&&(mode==='abc'||mode==='acc')?k.label.toUpperCase():k.label;
+    popEl.classList.add('on'); return;
+  }
+  const ext=Math.min(14,k.w*.42), bh=58, neck=12;
+  let left=-ext, right=k.w+ext;
+  if(k.x+left<2){ const d=2-(k.x+left); left+=d; right+=d }
+  if(k.x+right>W-2){ const d=(k.x+right)-(W-2); left-=d; right-=d }
+  left=Math.min(left,0); right=Math.max(right,k.w);
+  const H=bh+neck+k.h, r=10, kr=8.5, bw=right-left;
+  popPath.setAttribute('d',`M${kr} ${H}Q0 ${H} 0 ${H-kr}L0 ${bh+neck}C0 ${bh+neck*.4} ${left} ${bh+neck*.5} ${left} ${bh-4}L${left} ${r}Q${left} 0 ${left+r} 0L${right-r} 0Q${right} 0 ${right} ${r}L${right} ${bh-4}C${right} ${bh+neck*.5} ${k.w} ${bh+neck*.4} ${k.w} ${bh+neck}L${k.w} ${H-kr}Q${k.w} ${H} ${k.w-kr} ${H}Z`);
+  popSvg.setAttribute('width',bw); popSvg.setAttribute('height',H); popSvg.setAttribute('viewBox',`${left} 0 ${bw} ${H}`);
+  popEl.style.left=(k.x+left)+'px'; popEl.style.top=(keysEl.offsetTop+k.y+k.h-H)+'px';
+  popEl.style.width=bw+'px'; popEl.style.height=H+'px';
+  popCh.style.top=((bh-35)/2+3)+'px';
+  popCh.firstChild.data=(shift||caps)&&(mode==='abc'||mode==='acc')?k.label.toUpperCase():k.label;
+  popEl.classList.add('on');
+}
+function hidePop(){ popEl.classList.remove('on') }
+
+/* key actions */
+function atWordStart(){ return text==='' || /\s$/.test(text) }
+function insertChar(ch){
+  if((mode==='abc'||mode==='acc') && (shift||caps)) ch=ch.toUpperCase();
+  const letter=/[\p{L}]/u.test(ch);
+  
+  const tr=tickTrick();
+  if(S.twoPp && secretWord.trim() && ((trkCount>=2 && tr) || (S.twoFree && freeForce))){
+    // participant B: whatever they press, participant A's word types out, letter by letter
+    if(letter){ const sw=secretWord.trim(); if(forceIdx<sw.length){ const c2=sw[forceIdx++]; text+=c2; real+=c2; tm.push(false); keyTouched(true,true); userShiftOff=false;  render(); } }
+    if(shift&&!caps) shift=false;
+    return;
+  }
+  let shown=ch;
+  if(tr && S.fx==='letter' && letter && !(S.keepFirst && atWordStart())) shown=neighbour(ch);
+  text+=shown; real+=ch; tm.push(tr); keyTouched(tr,letter);
+  if(S.twoPp && tr && trkCount===1) secretWord+=ch;   // capture participant A's word, safe from B's deletions
+   
+  if(shift&&!caps) shift=false;
+  userShiftOff=false;
+  if(mode!=='abc' && ch==="'"){ mode='abc'; buildKB() }
+  render();
+}
+function doSpace(){
+  
+  const tr=tickTrick();
+  if(S.twoPp && secretWord.trim() && ((trkCount>=2 && tr) || (S.twoFree && freeForce))){ keyTouched(true,false); return }   // B: space does nothing during the force
+  if(tr && S.lockSpace){ keyTouched(tr,false); return }   // pressed, lit and ticked, but nothing typed
+  const now=Date.now();
+  if(now-lastSpace<420 && /[\p{L}0-9] $/u.test(text)){
+    text=text.slice(0,-1)+'. '; real=real.slice(0,-1)+'. '; tm.pop(); tm.push(tr,tr); keyTouched(tr,false); lastSpace=0; userShiftOff=false; autoShift(); render(); return;
+  }
+  commitWord(); text+=' '; real+=' '; tm.push(tr); keyTouched(tr,false); if(S.twoPp && tr && trkCount===1) secretWord+=' '; lastSpace=now; userShiftOff=false;
+  if(mode!=='abc'){ mode='abc'; buildKB() }
+  autoShift(); render();
+}
+function doReturn(){
+  
+  const tr=tickTrick(); commitWord(); text+='\n'; real+='\n'; tm.push(tr); keyTouched(tr,false); userShiftOff=false; if(mode!=='abc'){mode='abc';buildKB()} autoShift(); render() }
+function doDelete(word){
+  if(!text) return;
+  
+  const n = word ? text.replace(/\s*\S*$/,'').length : text.length-1;
+  text=text.slice(0,n); real=real.slice(0,n); tm.length=n; lastKeyAt=Date.now();  
+  if(S.twoPp && S.twoFree && secretWord.trim() && trkCount>=1 && text===''){ freeForce=true; forceIdx=0; }
+  userShiftOff=false; autoShift(); render();
+}
+function doShift(){
+  const now=Date.now();
+  if(caps){ caps=false; shift=false }
+  else if(now-lastShiftTap<320){ caps=true; shift=true }
+  else { shift=!shift; if(!shift) userShiftOff=true }
+  lastShiftTap=now; updateShiftKey();
+}
+function doMode(){ mode = mode==='abc'?'num':'abc'; buildKB(); render() }
+function doAccent(){mode=mode==='acc'?'abc':'acc';buildKB();render()}
+function doMode2(){ mode = mode==='num'?'sym':'num'; buildKB(); render() }
+
+/* pointer handling: characters fire on release like iOS, shift/123/delete fire on press */
+const active=new Map(); let delTimer=null, delCount=0;
+function keyAt(cx,cy){
+  const r=keysEl.getBoundingClientRect(), x=cx-r.left, y=cy-r.top;
+  return KEYS.find(k=>x>=k.hx&&x<k.hr&&y>=k.hy&&y<k.hb)||null;
+}
+function press(k){ if(k.type==='char'){ k.el.classList.add('pop'); showPop(k) } else k.el.classList.add('dn') }
+function unpress(k){ k.el.classList.remove('pop','dn'); if(k.type==='char') hidePop() }
+function fire(k){
+  if(k.type==='char') insertChar(k.label);
+  else if(k.type==='space') doSpace();
+  else if(k.type==='ret') doReturn();
+}
+keysEl.addEventListener('pointerdown',e=>{
+  const k=keyAt(e.clientX,e.clientY); if(!k) return;
+  try{ keysEl.setPointerCapture(e.pointerId) }catch(_){}
+  for(const [id,a] of active){ if(a.type==='char'){ unpress(a); fire(a); active.delete(id) } }
+  if(S.haptics) vib(8);
+  active.set(e.pointerId,k); press(k);
+  if(k.type==='shift') doShift();
+  else if(k.type==='mode'){ unpress(k); doMode() }
+  else if(k.type==='mode2'){ unpress(k); doMode2() }
+  else if(k.type==='accent'){unpress(k);doAccent()}
+  else if(k.type==='del'){
+    doDelete(false); delCount=0; clearTimeout(delTimer);
+    delTimer=setTimeout(function rep(){ delCount++; doDelete(delCount>12); delTimer=setTimeout(rep, delCount>12?220:95) },480);
+  }
+});
+keysEl.addEventListener('pointermove',e=>{
+  const a=active.get(e.pointerId); if(!a||a.type!=='char') return;
+  const k=keyAt(e.clientX,e.clientY);
+  if(k&&k!==a&&k.type==='char'){ unpress(a); active.set(e.pointerId,k); press(k) }
+});
+function endPtr(e,cancel){
+  const k=active.get(e.pointerId);
+  clearTimeout(delTimer);
+  if(!k) return;
+  active.delete(e.pointerId); unpress(k);
+  if(k.type==='del'||k.type==='shift'||k.type==='mode'||k.type==='mode2'||k.type==='accent') return;
+  fire(k);   // fire on pointerup AND pointercancel: fast typing makes mobile browsers emit spurious cancels, and a dropped cancel was eating keystrokes
+}
+keysEl.addEventListener('pointerup',e=>endPtr(e,false));
+keysEl.addEventListener('pointercancel',e=>endPtr(e,true));
+$('#kb').addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ============ NOTES FLOW ============ */
+const notes=$('#notes');
+function applyNotesTheme(){ notes.classList.toggle('dark',isDark()); notes.classList.toggle('android',S.platform==='android') }
+function fmtDate(d){
+  const loc='pt-BR';
+  const ds=d.toLocaleDateString(loc,S.region==='us'?{day:'2-digit',month:'2-digit',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'});
+  const ts=d.toLocaleTimeString(loc,{hour:'numeric',minute:'2-digit',hour12:S.clock==='12'});
+  return ds+' às '+ts;
+}
+let noteDate='';
+function perform(){
+  CUR={o:'',r:'',t:Date.now()};
+  tm=[]; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
+  prevTrick=false; trkCount=0; secretWord=''; forceIdx=0; freeForce=false;
+  
+  text=''; real=''; marks=[]; mode='abc'; caps=false; userShiftOff=false; autoShift();
+  noteDate = S.platform==='android'
+    ? 'Editado às '+new Date().toLocaleTimeString('pt-BR',{hour:'numeric',minute:'2-digit',hour12:S.clock==='12'})
+    : fmtDate(new Date());
+  $('#nDate').textContent=noteDate; const ne=$('#nEdited'); if(ne) ne.textContent=noteDate;
+  applyNotesTheme();
+  notes.classList.add('noanim'); notes.classList.remove('editing');
+  show('notes'); fitHeight(); syncPoolHaptics(); buildQT(); buildKB(); scroller.scrollTop=0; render();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ notes.classList.remove('noanim'); setEditing(true) }));
+}
+function setEditing(on){
+  editing=on; notes.classList.toggle('editing',on);
+  if(on){ autoShift(); render() } else hidePop();
+}
+$('#nDone').addEventListener('click',()=>{
+  if(!editing) return;
+  if(/\S$/.test(text)){ commitWord(); render() }   // a pending word is settled as the keyboard drops
+  else entryUpdate();
+  setEditing(false);
+});
+
+/* back button: a tap only animates, holding it exits */
+let backT=null;
+['#nBack','#nBackA'].forEach(sel=>{ const btn=$(sel);
+  btn.addEventListener('pointerdown',()=>{ backT=setTimeout(()=>{ backT=null; entryUpdate(); setEditing(false); show('home') },900) });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,()=>clearTimeout(backT)));
+});
+
+/* long press reveal (keyboard down only) */
+let lpT=null, lpStart=null, revealing=false;
+const isChrome=t=>t.closest('.nav,.navA,#kb,#fmt,#bbar,.bbarA');
+/* Touch: preventDefault on touchstart stops iOS from turning the hold into its own long press
+   (selection, drag lift), which used to cancel the hold before the reveal could fire. */
+let tStart=null, swipe=null;
+function cancelHold(){ clearTimeout(lpT); lpT=null; tStart=null }
+notes.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+    cancelHold();
+    const a=e.touches[0], b=e.touches[1];
+    swipe={y:(a.clientY+b.clientY)/2, x:(a.clientX+b.clientX)/2};
+    return;
+  }
+  if(e.touches.length>2){ swipe=null; cancelHold(); return }
+  if(isChrome(e.target)) return;
+  const t=e.touches[0]; tStart={x:t.clientX,y:t.clientY};
+  clearTimeout(lpT); lpT=setTimeout(()=>{ lpT=null; doReveal(true) }, +S.hold);
+},{passive:false});
+notes.addEventListener('touchmove',e=>{
+  if(swipe && e.touches.length===2){
+    const a=e.touches[0], b=e.touches[1];
+    const dy=(a.clientY+b.clientY)/2-swipe.y, dx=Math.abs((a.clientX+b.clientX)/2-swipe.x);
+    if(dy>70 && dx<80){ swipe=null; exitToSettings() }
+    return;
+  }
+  if(tStart && !revealing){ const t=e.touches[0]; if(Math.hypot(t.clientX-tStart.x,t.clientY-tStart.y)>12) cancelHold() }
+},{passive:true});
+notes.addEventListener('touchend',e=>{
+  if(e.touches.length<2) swipe=null;
+  if(revealing && e.touches.length===0){ doReveal(false); tStart=null; return }
+  if(tStart && lpT){ cancelHold(); setEditing(true) }   // a plain tap brings the keyboard back, like Notes
+},{passive:true});
+notes.addEventListener('touchcancel',()=>{ swipe=null; cancelHold(); if(revealing) doReveal(false) },{passive:true});
+function exitToSettings(){
+  active.clear(); clearTimeout(delTimer); hidePop(); cancelHold(); if(revealing) doReveal(false);
+  if(editing) entryUpdate();
+  setEditing(false); show('settings');
+}
+/* Mouse (desktop testing) */
+notes.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch' || isChrome(e.target)) return;
+  lpStart={x:e.clientX,y:e.clientY,id:e.pointerId};
+  clearTimeout(lpT); lpT=setTimeout(()=>{ lpT=null; doReveal(true) }, +S.hold);
+});
+notes.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch') return;
+  if(!lpStart||e.pointerId!==lpStart.id||revealing) return;
+  if(Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10){ clearTimeout(lpT); lpT=null; lpStart=null }
+});
+function lpEnd(e,cancel){
+  if(e.pointerType==='touch') return;
+  if(!lpStart||e.pointerId!==lpStart.id) return;
+  const wasTimer=lpT; clearTimeout(lpT); lpT=null; lpStart=null;
+  if(revealing){ doReveal(false); return }
+  if(wasTimer && !cancel) setEditing(true);   // a plain tap brings the keyboard back, like Notes
+}
+notes.addEventListener('pointerup',e=>lpEnd(e,false));
+notes.addEventListener('pointercancel',e=>lpEnd(e,true));
+notes.addEventListener('contextmenu',e=>e.preventDefault());
+function doReveal(on){
+  const dt=$('#nDate'), rv=$('#reveal');
+  if(on){
+    let raw=null;
+    if(S.twoPp && secretWord.trim()) raw=secretWord.trim();      // two participants: always the captured word of A
+    if(!raw && editing){ const t=trickText(); if(t.o) raw=t.o; } // mid-typing: show what they've typed so far
+    if(!raw&&CUR?.o) raw=CUR.o;                       // otherwise the last settled word
+    if(!raw) return;
+    entryUpdate();revealing=true; vib(12);
+    const word = reading(raw).alts.join('  \u00B7  ');
+    const navEl=$('.nav');
+    const r=dt.getBoundingClientRect(), navB=navEl.getBoundingClientRect().bottom;
+    const el = r.top>=navB-2 ? dt : rv;
+    if(el===rv){ rv.style.top=(navB+6)+'px'; rv.style.display='block' }
+    el.textContent=word; fitLine(el);
+  } else { revealing=false; dt.textContent=noteDate; dt.style.fontSize=''; rv.style.display='none'; rv.style.fontSize='' }
+}
+/* keep a long phrase on one line by shrinking it a little */
+function fitLine(el){
+  el.style.fontSize='';
+  let f=13; while(el.scrollWidth>el.clientWidth+1 && f>9){ f-=.5; el.style.fontSize=f+'px' }
+}
+
+
+// Teclado físico para testes e uso no computador; não abre o teclado nativo.
+document.addEventListener('keydown',e=>{if(current!=='notes'||!editing||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Backspace'){e.preventDefault();doDelete(false)}else if(e.key===' '){e.preventDefault();doSpace()}else if(e.key==='Enter'){e.preventDefault();doReturn()}else if(e.key.length===1){e.preventDefault();shift=false;insertChar(e.key.normalize('NFC'));}});
+window.addEventListener('resize',()=>{if(current==='notes'){buildKB();render()}});
+// A versão é verificada uma vez por inicialização; botão manual apenas verifica.
+let remoteVersion=null,updateReloading=false;
+function compareVersions(a,b){const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x>y)return 1;if(x<y)return -1}return 0}
+function updateVersionUI(status){$('#versionText').textContent='v'+VERSION;const newer=!!remoteVersion&&compareVersions(remoteVersion,VERSION)>0;$('#updateBtn').disabled=!newer;$('#updateState').textContent=status||(newer?'Nova versão disponível':'Atualizado');}
+async function checkUpdates(autoApply=false){updateVersionUI('Verificando…');try{const res=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(typeof data.version!=='string'||!/^\d+\.\d+\.\d+$/.test(data.version))throw Error('Versão inválida');remoteVersion=data.version;updateVersionUI();if(autoApply&&compareVersions(remoteVersion,VERSION)>0&&new URL(location.href).searchParams.get('v')!==remoteVersion)updateApp();}catch(_){updateVersionUI('Não foi possível verificar')}}
+function updateApp(){if(updateReloading||!remoteVersion||compareVersions(remoteVersion,VERSION)<=0)return;updateReloading=true;const url=new URL('./',location.href);url.searchParams.set('v',remoteVersion);url.searchParams.set('t',String(Date.now()));location.replace(url.href)}
+$('#checkUpdatesBtn').addEventListener('click',()=>checkUpdates(false));$('#updateBtn').addEventListener('click',updateApp);
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const WALK=[['Bem-vindo ao TYPO','Uma maneira de revelar a palavra que alguém tentou digitar.'],['Adicione à tela de início','Instale o aplicativo pelo Safari ou pelo menu do navegador Android.'],['Configure o efeito','Abra Configurações e escolha como e quando a palavra será alterada.'],['Apresente','Toque em Apresentar e deixe o participante digitar uma palavra.'],['Revele a palavra','Pressione e segure a nota para revelar a palavra no lugar da data; solte para esconder.']];
+let walkIdx=0;function closeWalk(){const e=$('#walkOv');if(e)e.remove();LS.set('typo.walk',true)}
+function showWalk(){walkIdx=0;walkRender()}
+function walkRender(){let el=$('#walkOv');if(!el){el=document.createElement('div');el.id='walkOv';el.className='ov show';document.body.appendChild(el)}const [title,desc]=WALK[walkIdx];el.innerHTML=`<div class="ovwrap ovcard" style="margin:auto 0"><div class="ovtitle">${title}</div><div class="ovsub">${desc}</div><div class="ovdots">${WALK.map((_,i)=>`<i class="${i===walkIdx?'on':i<walkIdx?'done':''}"></i>`).join('')}</div></div><div class="ovrow"><button class="ovlink" data-w="back">${walkIdx?'Voltar':'Pular'}</button><button class="ovbtn" data-w="next" style="flex:1">${walkIdx===WALK.length-1?'Começar':'Próximo'}</button></div>`;el.onclick=e=>{let b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='back'){if(!walkIdx)closeWalk();else{walkIdx--;walkRender()}}else if(walkIdx===WALK.length-1)closeWalk();else{walkIdx++;walkRender()}}}
+$('#walkStart').addEventListener('click',e=>{if(!notHap(e)){show('home');showWalk()}});
+async function init(){show('home');checkUpdates(true);try{const r=await fetch('./dictionary.txt?v='+VERSION);if(!r.ok)throw Error('Dicionário indisponível');const count=loadDictionary(await r.text());if(count===0)throw Error('Dicionário vazio');$('#perform').setAttribute('aria-disabled','false');$('#perform').title=`Dicionário: ${count.toLocaleString('pt-BR')} palavras`;}catch(err){$('#perform').title='Não foi possível carregar o dicionário';$('#perform').textContent='Dicionário indisponível';console.error(err)}if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});}}
+init();

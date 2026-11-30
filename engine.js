@@ -34,14 +34,25 @@ const normalizeCategory=id=>Object.prototype.hasOwnProperty.call(CATEGORY_DATA,i
 const normalizePhrase=s=>norm(s).trim().replace(/\s+/gu,' ');
 const compact=s=>s.replace(/\s+/gu,'');
 function physicalKey(c){return c==='ç'?c:_strip(c)}
+const KEY_COSTS=new Map();
 function adjacentCost(a,b){
+  if(a===b)return 0;
+  const key=a+b;
+  if(KEY_COSTS.has(key))return KEY_COSTS.get(key);
   // Accents/cedilla are orthographic equivalents, not distant typos.
-  if(_strip(a)===_strip(b))return 0;
-  const x=KEY_POS.get(physicalKey(a)),y=KEY_POS.get(physicalKey(b));
-  if(!x||!y)return Infinity;
-  const dx=x[0]-y[0],dy=x[1]-y[1],d=dx*dx+dy*dy;
-  // Only the immediately surrounding keys, including diagonals.
-  return d<=2?d:Infinity;
+  let cost=Infinity;
+  if(_strip(a)===_strip(b))cost=0;
+  else {
+    const x=KEY_POS.get(physicalKey(a)),y=KEY_POS.get(physicalKey(b));
+    if(x&&y){
+      const dx=x[0]-y[0],dy=x[1]-y[1],d=dx*dx+dy*dy;
+      // Only the immediately surrounding keys, including diagonals.
+      if(d<=2)cost=d;
+    }
+  }
+  if(KEY_COSTS.size>=4096)KEY_COSTS.clear();
+  KEY_COSTS.set(key,cost);
+  return cost;
 }
 for(const [id,rows] of Object.entries(CATEGORY_DATA)){
   const exact=new Map(),folded=new Map(),lengths=new Map();
@@ -57,46 +68,75 @@ for(const [id,rows] of Object.entries(CATEGORY_DATA)){
   }
   CATEGORY_INDEX.set(id,{exact,folded,lengths});
 }
+// Compare letters position by position; never substitute distant keys.
+function alignNeighbors(typed,expected,skipTyped=-1,skipExpected=-1){
+  let changes=0,distance=0,i=0,j=0;
+  while(i<typed.length||j<expected.length){
+    if(i===skipTyped){i++;continue}
+    if(j===skipExpected){j++;continue}
+    if(i>=typed.length||j>=expected.length)return null;
+    const cost=adjacentCost(typed[i++],expected[j++]);
+    if(!Number.isFinite(cost))return null;
+    if(cost){changes++;distance+=cost}
+  }
+  return {changes,distance};
+}
+function bestAlignment(typed,expected){
+  const diff=expected.length-typed.length;
+  if(diff===0){const a=alignNeighbors(typed,expected);return a&&{...a,gap:0}}
+  if(Math.abs(diff)!==1)return null;
+  // At most one missing or extra letter; a same-length edit cannot evade
+  // the neighbor rule by deleting AND inserting a distant letter.
+  const longer=diff>0?expected:typed;
+  let best=null;
+  for(let k=0;k<longer.length;k++){
+    if(diff<0){
+      // An accidental extra press should be near/repeat an adjacent key
+      // in the recorded or intended sequence.
+      const extra=typed[k];
+      const neighbors=[typed[k-1],typed[k+1],expected[k-1],expected[k]].filter(Boolean);
+      if(!neighbors.some(c=>Number.isFinite(adjacentCost(extra,c))))continue;
+    }
+    const a=diff>0?alignNeighbors(typed,expected,-1,k):alignNeighbors(typed,expected,k,-1);
+    if(a&&(!best||a.changes<best.changes||(a.changes===best.changes&&a.distance<best.distance)))best=a;
+  }
+  return best&&{...best,gap:1};
+}
 function reading(raw,category='names'){
   const original=String(raw);
   const phrase=normalizePhrase(original);
-  // Ignore surrounding punctuation; do not invent a reading for numbers,
-  // symbols or sentences that have no compatible entry in the selected list.
   const stripped=phrase.replace(/^\P{L}+|\P{L}+$/gu,'');
-  if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {alts:[original]};
+  // The secret result is strictly a list membership result. Unrecognized raw
+  // input is retained for capture data, but can never be a suggested word.
+  if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {alts:[]};
   const idx=CATEGORY_INDEX.get(normalizeCategory(category));
   const hit=idx.exact.get(stripped);
   if(hit)return {alts:[matchCase(original,hit.word)]};
   const joined=compact(stripped),fold=_strip(joined);
   const equivalent=idx.folded.get(fold);
   if(equivalent?.length){
-    // An exact spelling without spaces outranks accent-folded equivalents.
     const ordered=[...equivalent].sort((a,b)=>
       Number(b.joined===joined)-Number(a.joined===joined)||b.score-a.score);
     return {alts:[matchCase(original,ordered[0].word)]};
   }
+  if(joined.length<2)return {alts:[]};
   const candidates=[];
-  // Same number of letters: every nonmatching letter must be a real neighbor.
-  // No insertion/deletion trick can turn A into a distant O.
-  for(const entry of idx.lengths.get(joined.length)||[]){
-    let changes=0,distance=0,valid=true;
-    for(let i=0;i<joined.length;i++){
-      const cost=adjacentCost(joined[i],entry.joined[i]);
-      if(!Number.isFinite(cost)){valid=false;break}
-      if(cost){changes++;distance+=cost}
+  for(const len of [joined.length,joined.length+1,joined.length-1]){
+    for(const entry of idx.lengths.get(len)||[]){
+      const a=bestAlignment(joined,entry.joined);
+      if(a)candidates.push({entry,...a,penalty:a.changes+2*a.gap});
     }
-    if(valid)candidates.push({entry,changes,distance});
   }
-  // The number of mistaken keys is the main criterion; scores order equally
-  // plausible candidates, and physical distance resolves equal scores.
-  candidates.sort((a,b)=>a.changes-b.changes||b.entry.score-a.entry.score||a.distance-b.distance||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
+  // An omission/extra costs two neighboring-key errors. Scores only order
+  // equally plausible alignments; no candidate outside the list is returned.
+  candidates.sort((a,b)=>a.penalty-b.penalty||a.gap-b.gap||b.entry.score-a.entry.score||a.distance-b.distance||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
   const alts=[],seen=new Set();
   for(const {entry} of candidates){
     if(seen.has(entry.fold))continue;
     seen.add(entry.fold);alts.push(matchCase(original,entry.word));
     if(alts.length===3)break;
   }
-  return {alts:alts.length?alts:[original]};
+  return {alts};
 }
 let recentReps=[];
 function pickReplacement(word,keepFirst){const w=norm(word),L=w.length,f=_strip(w);if(L<2||!/^\p{L}+$/u.test(w))return null;const first=w[0],all=[];

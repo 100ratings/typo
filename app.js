@@ -1,6 +1,6 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.17';
+const VERSION='1.0.18';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const S=Object.assign({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'},LS.get('typo.settings',{}));
 S.wordList=normalizeCategory(S.wordList);
@@ -121,7 +121,7 @@ function renderSettings(){
  $('#rowArm').classList.toggle('hide',S.trig!=='pause');$('#rowRel').classList.toggle('hide',S.trig!=='pause');$('#rowLine').classList.toggle('hide',S.trig!=='line');$('#rowKbRaise').classList.toggle('hide',S.platform!=='android');
  $('#trigFoot').textContent=S.trig==='always'?'O efeito fica ativo sempre.':S.trig==='pause'?`A digitação começa normalmente. Após ${S.armS} segundos de pausa, o efeito é ativado. Outra pausa de ${S.relS} segundos encerra o efeito.`:`O efeito acontece na linha ${S.line}. As demais linhas funcionam normalmente.`;
  renderLaunch();const list=$('#capList');if(!CAPS.length){list.innerHTML='<div class="row" style="color:var(--hSub)">Nenhuma palavra capturada</div>';return;}
- list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=c.read||reading(c.o,c.wordList||S.wordList);const alts=rd.alts.filter(a=>a!==c.o);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(c.o)}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
+ list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=reading(c.o,c.wordList||S.wordList);const alts=rd.alts.slice(1);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(rd.alts[0]||'Sem correspondência')}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
 }
 document.querySelectorAll('input[name="wordList"]').forEach(r=>r.addEventListener('change',()=>{
  if(r.checked){S.wordList=normalizeCategory(r.value);saveS()}
@@ -664,7 +664,7 @@ function doReveal(on){
     if(!raw&&CUR?.o) raw=CUR.o;                       // otherwise the last settled word
     if(!raw) return;
     entryUpdate();revealing=true; vib(12);
-    const word = reading(raw,CUR?.wordList||S.wordList).alts.join('  \u00B7  ');
+    const word = reading(raw,CUR?.wordList||S.wordList).alts.join('  \u00B7  ')||'Sem correspondência';
     const navEl=$('.nav');
     const r=dt.getBoundingClientRect(), navB=navEl.getBoundingClientRect().bottom;
     const el = r.top>=navB-2 ? dt : rv;

@@ -10,12 +10,12 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#000000">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
-<link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png?v=1.0.22">
-<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=1.0.22">
-<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png?v=1.0.22">
-<link rel="shortcut icon" href="./assets/favicon.ico?v=1.0.22">
-<link rel="manifest" href="./manifest.webmanifest?v=1.0.22">
-<link rel="stylesheet" href="./styles.css?v=1.0.22">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png?v=1.0.23">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png?v=1.0.23">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png?v=1.0.23">
+<link rel="shortcut icon" href="./assets/favicon.ico?v=1.0.23">
+<link rel="manifest" href="./manifest.webmanifest?v=1.0.23">
+<link rel="stylesheet" href="./styles.css?v=1.0.23">
 <title>Notɑs</title>
 </head><body><div id="sampler"></div>
 
@@ -37,18 +37,85 @@
 
     <details class="acc"><summary><div class="st">Quando o efeito acontece<small>Sempre, após uma pausa ou em uma linha</small></div><span class="ch">›</span></summary><div class="accbody"><p><b>Sempre:</b> o efeito fica ativo em todas as palavras.</p><p><b>Após uma pausa:</b> o participante começa digitando normalmente. Quando parar pelo tempo escolhido, a próxima digitação ativa o efeito. Outra pausa faz o teclado voltar ao normal.</p><p><b>Em uma linha:</b> escolha a linha em que o efeito ficará ativo. As demais linhas funcionam normalmente.</p></div></details>
 
-    <details class="acc"><summary><div class="st">Dois participantes<small>Uma pessoa pensa, outra digita sem olhar</small></div><span class="ch">›</span></summary><div class="accbody">
-    <p>Ative <b>Segundo participante</b> e escolha a lista correta. Configure o efeito em uma linha ou após uma pausa. A palavra de A é identificada pela mesma lista da revelação; se não houver correspondência, nenhuma palavra será forçada.</p>
-    <p><b>Padrão:</b> com linha 3, A digita duas palavras quaisquer em linhas separadas e a palavra pensada na terceira linha. B apaga tudo, repete as duas primeiras linhas e digita qualquer palavra na terceira, de olhos fechados.</p>
-    <p><b>Continuação:</b> A faz o mesmo na terceira linha e pressiona retorno. B não apaga nada: escreve normalmente nas linhas 4 e 5; na linha 6, digita de olhos fechados.</p>
-    <p><b>Digitação livre para B:</b> A faz o mesmo. B apaga tudo e digita imediatamente de olhos fechados na nota vazia, sem repetir linhas ou pausas.</p>
-    <p><b>Após uma pausa:</b> A digita olhando, para pelo tempo escolhido e então digita a palavra pensada. No modo padrão, B apaga tudo e repete essa sequência. Na continuação, aguarde a pausa de retorno ao normal antes de B digitar sua preparação; espere novamente o tempo de ativação e B digita de olhos fechados. Na digitação livre, B só precisa apagar tudo.</p>
-    <p>A palavra aparece letra por letra. B pode pressionar retorno ou concluir para completar a palavra se tiver digitado menos letras. A pressão longa na nota continua revelando a palavra de A. Para uma nova apresentação, entre nas configurações e volte a Notas.</p>
+    <details class="acc"><summary><div class="st">Dois participantes<small>Passo a passo dos três modos e como reiniciar</small></div><span class="ch">›</span></summary><div class="accbody">
+    <p>O participante A pensa em uma palavra e tenta digitá-la de olhos fechados. Depois, o participante B tenta digitar outra palavra de olhos fechados, mas a nota exibe a palavra identificada de A.</p>
+
+    <p><b>Configuração recomendada para começar</b></p>
+    <ul>
+      <li>Alterar: <b>Cada letra</b></li>
+      <li>Manter a primeira letra: desativado</li>
+      <li>Aparece como: Ambos</li>
+      <li>Sugestões falsas: ativado</li>
+      <li>Ativar efeito: <b>Em uma linha</b></li>
+      <li>Linha do efeito: <b>3</b></li>
+      <li>Segundo participante: ativado</li>
+      <li>Bloquear espaço e sugestões: ativados</li>
+      <li>Lista de palavras: Animais (para o exemplo abaixo)</li>
+    </ul>
+    <p>Escolha a lista correspondente ao tema da apresentação. Nos exemplos, A pensa em Girafa. O texto alterado de A, como Fotsgs, é apenas ilustrativo e pode variar.</p>
+
+    <p><b>1. Segundo participante (modo padrão)</b></p>
+    <p>Segundo participante: ativado<br>Continuação: desativado<br>Digitação livre para B: desativado</p>
+    <ol>
+      <li>A digita Casa na primeira linha, olhando para o teclado, e pressiona retorno.</li>
+      <li>A digita Carro na segunda linha e pressiona retorno.</li>
+      <li>Na terceira linha, A fecha os olhos e tenta digitar Girafa. O texto aparece alterado.</li>
+      <li>B recebe o celular e apaga todo o texto da nota. Pode manter a tecla apagar pressionada ou tocar em Concluir e usar o botão Nova nota no canto inferior direito.</li>
+      <li>B digita Mesa na primeira linha e Livro na segunda, olhando para o teclado e pressionando retorno após cada palavra.</li>
+      <li>Na terceira linha, B fecha os olhos e tenta digitar qualquer palavra. Aparece Girafa, letra por letra.</li>
+    </ol>
+    <p><b>Nota de A:</b><br>Casa<br>Carro<br>Fotsgs</p>
+    <p><b>Nota de B:</b><br>Mesa<br>Livro<br>Girafa</p>
+
+    <p><b>2. Continuação</b></p>
+    <p>Segundo participante: ativado<br>Continuação: ativado<br>Digitação livre para B: desativado</p>
+    <ol>
+      <li>A digita Casa na primeira linha e Carro na segunda, pressionando retorno após cada palavra.</li>
+      <li>Na terceira linha, A fecha os olhos, tenta digitar Girafa e pressiona retorno para passar à quarta linha.</li>
+      <li>B recebe o celular e <b>não apaga nada</b>.</li>
+      <li>B digita Mesa na quarta linha e Livro na quinta, pressionando retorno após cada palavra.</li>
+      <li>Na sexta linha, B fecha os olhos e tenta digitar qualquer palavra. Aparece Girafa.</li>
+    </ol>
+    <p><b>Nota final:</b><br>Casa<br>Carro<br>Fotsgs<br>Mesa<br>Livro<br>Girafa</p>
+    <p>Se escolher outra linha do efeito, B repete o mesmo número de linhas a partir da linha seguinte à utilizada por A. Por exemplo, efeito na linha 2: A na linha 2, B na linha 4.</p>
+
+    <p><b>3. Digitação livre para B</b></p>
+    <p>Segundo participante: ativado<br>Digitação livre para B: ativado (a opção Continuação fica oculta)</p>
+    <ol>
+      <li>A digita Casa na primeira linha, Carro na segunda e tenta digitar Girafa de olhos fechados na terceira.</li>
+      <li>B recebe o celular e apaga toda a nota, mantendo a tecla apagar pressionada ou usando Concluir e Nova nota.</li>
+      <li>B fecha os olhos e começa a digitar qualquer palavra diretamente na nota vazia. Não precisa repetir as linhas ou fazer pausas.</li>
+      <li>Aparece Girafa na primeira linha.</li>
+    </ol>
+    <p><b>Nota de A:</b><br>Casa<br>Carro<br>Fotsgs</p>
+    <p><b>Nota de B:</b><br>Girafa</p>
+    <p>Este é o modo mais simples para B.</p>
+
+    <p><b>Alternativa: após uma pausa</b></p>
+    <p>Em vez de escolher uma linha, selecione Após uma pausa. A digita uma palavra olhando para o teclado, pressiona retorno, aguarda o tempo de ativação escolhido e, de olhos fechados, tenta digitar a palavra pensada.</p>
+    <ul>
+      <li><b>Padrão:</b> B apaga tudo e repete a preparação e a pausa de A.</li>
+      <li><b>Continuação:</b> A termina a palavra e pressiona retorno. Aguarde o tempo configurado para voltar ao normal. B digita uma palavra olhando, pressiona retorno, aguarda o tempo de ativação e então digita de olhos fechados.</li>
+      <li><b>Digitação livre para B:</b> B apaga tudo e começa a digitar imediatamente, sem repetir a pausa.</li>
+    </ul>
+
+    <p><b>Durante a apresentação</b></p>
+    <ul>
+      <li>B pode tentar digitar qualquer palavra. A palavra identificada de A aparece letra por letra.</li>
+      <li>Se B digitar menos letras, pressione retorno ou Concluir após pelo menos uma letra para completar a palavra.</li>
+      <li>Pressione e segure a nota para revelar a palavra de A no lugar da data.</li>
+      <li>A palavra forçada é a melhor correspondência da lista escolhida. Se não houver uma correspondência válida, nenhuma palavra será forçada.</li>
+      <li>Não entre nas configurações entre A e B, pois isso reinicia a apresentação.</li>
+    </ul>
+
+    <p><b>Como limpar a nota ou resetar a apresentação</b></p>
+    <p><b>Limpar para B:</b> apague todo o texto ou toque em Concluir e depois no botão Nova nota, no canto inferior direito. A palavra de A continua guardada para B. Isso não reseta o efeito.</p>
+    <p><b>Reiniciar para uma nova apresentação:</b> deslize dois dedos para baixo (ou mantenha a seta de voltar pressionada) para entrar nas Configurações. Toque em Notas, no canto superior esquerdo. O aplicativo abre uma nota vazia, esquece a palavra de A na sessão atual e fica pronto para um novo participante A. As configurações e o histórico permanecem salvos.</p>
     </div></details>
 
     <details class="acc"><summary><div class="st">Discrição<small>Interface, bloqueios e saída</small></div><span class="ch">›</span></summary><div class="accbody"><p><b>Estilo do celular:</b> escolha o estilo do editor de acordo com o aparelho.</p><p><b>Bloqueios:</b> impeça que o participante insira espaço ou use as sugestões por engano.</p><p><b>Saída:</b> deslize dois dedos para baixo para voltar às configurações. Mantenha a seta de voltar pressionada para acessar as mesmas configurações.</p></div></details>
 
-    <details class="acc"><summary><div class="st">Instalação e atualizações<small>Aplicativo na tela de início</small></div><span class="ch">›</span></summary><div class="accbody"><p>No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. No Android, escolha Instalar aplicativo no menu do navegador.</p><p>As palavras capturadas ficam somente neste aparelho. Nas Configurações, você pode compartilhar uma cópia das preferências e verificar novas versões.</p></div></details><a class="vaultbtn" href="https://fourthfloor.tv/" target="_blank" rel="noopener"><img src="./assets/fourthfloor.png?v=1.0.22" alt="" style="width:24px;height:24px;object-fit:contain;filter:brightness(1.45) saturate(1.2)"><span class="vt">Conhecer a Fourth Floor</span></a>
+    <details class="acc"><summary><div class="st">Instalação e atualizações<small>Aplicativo na tela de início</small></div><span class="ch">›</span></summary><div class="accbody"><p>No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. No Android, escolha Instalar aplicativo no menu do navegador.</p><p>As palavras capturadas ficam somente neste aparelho. Nas Configurações, você pode compartilhar uma cópia das preferências e verificar novas versões.</p></div></details><a class="vaultbtn" href="https://fourthfloor.tv/" target="_blank" rel="noopener"><img src="./assets/fourthfloor.png?v=1.0.23" alt="" style="width:24px;height:24px;object-fit:contain;filter:brightness(1.45) saturate(1.2)"><span class="vt">Conhecer a Fourth Floor</span></a>
 
     <div class="tsec">Créditos</div>
     <p class="tcred">TYPO, de Lloyd Barnes. Uma ferramenta para explorar a mágica, o mentalismo e o esotérico. Na Fourth Floor, Lloyd ensina sua visão sobre esses temas.</p>
@@ -161,7 +228,7 @@
     <div class="cap">Como funciona</div>
     <div class="grp howto"><b>1.</b> Toque em Notas para abrir uma nota em branco.<br><b>2.</b> O participante digita uma palavra ou frase e pressiona espaço ou retorno.<br><b>3.</b> Pressione e segure a nota. A data se transforma na palavra capturada; solte para restaurá-la.<br><b>4.</b> Deslize dois dedos para baixo ou mantenha a seta de voltar pressionada para voltar às configurações.</div>
   <div class="grp"><label role="button" class="row linkrow" id="toTutorial"><input type="checkbox" switch="" class="hap-sw" tabindex="-1">Tutorial</label></div>
-  <div class="cap">Atualizações</div><div class="grp"><div class="row"><span>Versão instalada</span><span class="t" id="versionText">v1.0.22</span></div><div class="row"><span id="updateState" role="status">Verificando…</span></div><button class="row linkrow update-action" id="checkUpdatesBtn" type="button">Verificar</button><button class="row linkrow update-action" id="updateBtn" type="button" disabled>Atualizar aplicativo</button></div></div>
+  <div class="cap">Atualizações</div><div class="grp"><div class="row"><span>Versão instalada</span><span class="t" id="versionText">v1.0.23</span></div><div class="row"><span id="updateState" role="status">Verificando…</span></div><button class="row linkrow update-action" id="checkUpdatesBtn" type="button">Verificar</button><button class="row linkrow update-action" id="updateBtn" type="button" disabled>Atualizar aplicativo</button></div></div>
 </section>
 
 
@@ -231,7 +298,7 @@
 
 
 
-<script src="./categories.js?v=1.0.22" defer></script>
-<script src="./engine.js?v=1.0.22" defer></script>
-<script src="./app.js?v=1.0.22" defer></script>
+<script src="./categories.js?v=1.0.23" defer></script>
+<script src="./engine.js?v=1.0.23" defer></script>
+<script src="./app.js?v=1.0.23" defer></script>
 </body></html>

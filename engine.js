@@ -126,6 +126,31 @@ for(const [id,rows] of Object.entries(CATEGORY_DATA)){
 function pair(a,b){return a>=0&&b>=0?KEY_TABLE[a][b]:null}
 function isNear(a,b){return a!==undefined&&b!==undefined&&!!pair(a,b)}
 function sameKey(a,b){return a>=0&&a===b}
+// A touch offset is relative to the accepted key's center, not a screen
+// coordinate. Missing evidence (keyboard actions, accents, cancellation, old
+// captures) leaves the original lexical likelihood unchanged.
+function touchMatrix(typed,evidence){
+  if(!Array.isArray(evidence)||evidence.length!==typed.length)return null;
+  const matrix=new Float32Array(typed.length*KEY_COUNT);
+  let any=false;
+  for(let i=0;i<typed.length;i++){
+    const t=evidence[i];
+    if(!t||!Number.isFinite(t.x)||!Number.isFinite(t.y)||typed[i]<0)continue;
+    if(Math.abs(t.x)>.75||Math.abs(t.y)>.75)continue;
+    const [ax,ay]=KEY_POS.get(KEY_CHARS[typed[i]]);
+    // These are dimensionless fractions of each key pitch. Keep the signal
+    // bounded so a borderline touch cannot outweigh many correct letters.
+    const aspect=Number.isFinite(t.aspect)?Math.max(1,Math.min(3,t.aspect)):1.8;
+    for(let j=0;j<KEY_COUNT;j++){
+      if(!KEY_TABLE[typed[i]][j]?.n)continue;
+      const [bx,by]=KEY_POS.get(KEY_CHARS[j]);
+      matrix[i*KEY_COUNT+j]=Math.max(-2.4,Math.min(2.4,2*(t.x*(ax-bx)+aspect*t.y*(ay-by))));
+    }
+    any=true;
+  }
+  return any?matrix:null;
+}
+function touchPair(workspace,i,key){return workspace.touch?workspace.touch[i*KEY_COUNT+key]:0}
 // Length differences allow only gaps of ONE kind (omissions OR extra taps),
 // never an insertion+deletion to disguise a physically distant substitution.
 // At most two gaps on longer inputs, or one adjacent-order inversion.
@@ -134,18 +159,18 @@ function alignFeatures(typed,expected,emit,workspace){
   if(gaps>2||gaps===2&&matched<5)return;
   const skipExpected=diff>0,pairs=workspace.pairs,scores=workspace.scores;
   const guard=Math.max(1,Math.floor(matched*.25));
-  function walk(i,j,left,n,dist,repeats,count,swap,swapNear){
+  function walk(i,j,left,n,dist,repeats,count,swap,swapNear,touch){
     while(i<typed.length&&j<expected.length){
       if((gaps===2||swap)&&n>guard)return;
       if(left){
         if(skipExpected){
           const k=expected[j],rep=sameKey(k,expected[j-1])||sameKey(k,expected[j+1]);
-          walk(i,j+1,left-1,n,dist,repeats+Number(rep),count,swap,swapNear);
+          walk(i,j+1,left-1,n,dist,repeats+Number(rep),count,swap,swapNear,touch);
         }else{
           const k=typed[i];
           if(isNear(k,typed[i-1])||isNear(k,typed[i+1])||isNear(k,expected[j-1])||isNear(k,expected[j])){
             const rep=sameKey(k,typed[i-1])||sameKey(k,typed[i+1]);
-            walk(i+1,j,left-1,n,dist,repeats+Number(rep),count,swap,swapNear);
+            walk(i+1,j,left-1,n,dist,repeats+Number(rep),count,swap,swapNear,touch);
           }
         }
       }
@@ -156,13 +181,13 @@ function alignFeatures(typed,expected,emit,workspace){
         if(p&&q&&p.n+q.n<=1){
           pairs[count]=expected[j]*KEY_COUNT+typed[i+1];
           pairs[count+1]=expected[j+1]*KEY_COUNT+typed[i];
-          walk(i+2,j+2,left,n+p.n+q.n,dist+p.dist+q.dist,repeats,count+2,1,p.n+q.n);
+          walk(i+2,j+2,left,n+p.n+q.n,dist+p.dist+q.dist,repeats,count+2,1,p.n+q.n,touch+touchPair(workspace,i+1,expected[j])+touchPair(workspace,i,expected[j+1]));
         }
       }
       const a=pair(typed[i],expected[j]);
       if(!a)return;
       pairs[count++]=expected[j]*KEY_COUNT+typed[i];
-      n+=a.n;dist+=a.dist;i++;j++;
+      n+=a.n;dist+=a.dist;touch+=touchPair(workspace,i,expected[j]);i++;j++;
     }
     if((gaps===2||swap)&&n>guard)return;
     if(left){
@@ -177,13 +202,68 @@ function alignFeatures(typed,expected,emit,workspace){
       }else return;
     }
     if(i===typed.length&&j===expected.length){
-      emit({changes:n,gap:gaps,distance:dist,repeats,channel:channelCost(pairs,count,scores),omission:skipExpected?gaps:0,swap,swapNear});
+      emit({changes:n,gap:gaps,distance:dist,repeats,channel:channelCost(pairs,count,scores),omission:skipExpected?gaps:0,swap,swapNear,touch});
     }
   }
-  walk(0,0,gaps,0,0,0,0,0,0);
+  walk(0,0,gaps,0,0,0,0,0,0,0);
+}
+// Expanded alignment is a separate search, never a replacement for exact
+// or ordinary matches. Only actual adjacent keys may substitute; a missing
+// tap and an extra tap must be separated by >=2 aligned letters. This avoids
+// treating an arbitrary distant substitution as an insertion plus deletion.
+// Search at most three gaps, two reversals, and three total structural edits.
+function alignRecovery(typed,expected,emit,workspace){
+  const m=typed.length,n=expected.length,min=Math.min(m,n);
+  if(min<4||Math.abs(m-n)>3)return;
+  const pairs=workspace.pairs,scores=workspace.scores;
+  const guard=Math.max(1,Math.floor(min*.25));
+  function walk(i,j,om,ex,sw,changes,dist,repeats,count,swapNear,touch,lastGap,aligned,mixed){
+    const gaps=om+ex,struct=gaps+sw;
+    if(struct>3||sw>2||gaps>3||sw===2&&gaps||Math.abs((n-j)-(m-i))>3-struct)return;
+    if(gaps>=2&&min<5||gaps>=3&&min<6)return;
+    if(changes>Math.max(2,Math.floor(Math.min(m-ex,n-om)*.75)))return;
+    while(i<m||j<n){
+      if(struct<3){
+        // A gap of the opposite kind has to explain displacement across
+        // actual intervening taps, not just substitute a far-away key.
+        if(j<n&&(lastGap!==2||aligned>=2)){
+          const k=expected[j];
+          walk(i,j+1,om+1,ex,sw,changes,dist,repeats+Number(sameKey(k,expected[j-1])||sameKey(k,expected[j+1])),count,swapNear,touch,1,0,mixed||lastGap===2);
+        }
+        if(i<m&&(lastGap!==1||aligned>=2)){
+          const k=typed[i];
+          if(isNear(k,typed[i-1])||isNear(k,typed[i+1])||isNear(k,expected[j-1])||isNear(k,expected[j])){
+            const rep=sameKey(k,typed[i-1])||sameKey(k,typed[i+1]);
+            walk(i+1,j,om,ex+1,sw,changes,dist,repeats+Number(rep),count,swapNear,touch,2,0,mixed||lastGap===1);
+          }
+        }
+        if(sw<2&&i+1<m&&j+1<n&&typed[i]!==typed[i+1]&&expected[j]!==expected[j+1]){
+          const p=pair(typed[i+1],expected[j]),q=pair(typed[i],expected[j+1]);
+          if(p&&q&&p.n+q.n<=1){
+            pairs[count]=expected[j]*KEY_COUNT+typed[i+1];pairs[count+1]=expected[j+1]*KEY_COUNT+typed[i];
+            walk(i+2,j+2,om,ex,sw+1,changes+p.n+q.n,dist+p.dist+q.dist,repeats,count+2,swapNear+p.n+q.n,touch+touchPair(workspace,i+1,expected[j])+touchPair(workspace,i,expected[j+1]),lastGap,aligned+2,mixed);
+          }
+        }
+      }
+      if(i===m||j===n)return;
+      const p=pair(typed[i],expected[j]);
+      if(!p)return;
+      pairs[count++]=expected[j]*KEY_COUNT+typed[i];
+      changes+=p.n;dist+=p.dist;touch+=touchPair(workspace,i,expected[j]);i++;j++;aligned++;
+      if(changes>Math.max(2,Math.floor(Math.min(m-ex,n-om)*.75)))return;
+    }
+    // Skip paths already reachable by the primary search.
+    const novel=(om>0&&ex>0)||gaps===3||sw===2||gaps&&sw||((gaps===2||sw)&&changes>guard);
+    if(!novel||count<4)return;
+    // A mixed gap / reversal cannot be made entirely of changed letters:
+    // require actual evidence of a word, not just a permissive edit radius.
+    if(count-changes<2)return;
+    emit({changes,gap:gaps,distance:dist,repeats,channel:channelCost(pairs,count,scores),omission:om,swap:sw,swapNear,touch,mixed:Number(mixed)});
+  }
+  walk(0,0,0,0,0,0,0,0,0,0,0,0,0,false);
 }
 // The separate features allow reproducible tuning without changing the lists.
-function candidateFeatures(raw,category='names'){
+function candidateFeatures(raw,category='names',evidence=null,recover=false){
   const original=String(raw),phrase=normalizePhrase(original);
   const stripped=phrase.replace(/^\P{L}+|\P{L}+$/gu,'');
   if(!stripped||!/^\p{L}+(?: \p{L}+)*$/u.test(stripped))return {original,candidates:[]};
@@ -194,52 +274,94 @@ function candidateFeatures(raw,category='names'){
     const ordered=[...equivalent].sort((a,b)=>Number(b.joined===joined)-Number(a.joined===joined)||b.score-a.score);
     return {original,exact:ordered[0].word};
   }
-  if(joined.length<2||joined.length>idx.maxLength+2)return {original,candidates:[]};
+  if(joined.length<2||joined.length>idx.maxLength+(recover?3:2))return {original,candidates:[]};
   const typed=encodeWord(joined);
   if(typed.some(k=>k<0))return {original,candidates:[]};
   const candidates=[],spaces=stripped.length-joined.length;
-  const workspace={pairs:new Int16Array(typed.length),scores:new Float64Array(CHANNELS.length)};
-  for(const delta of [0,1,-1,2,-2]){
+  const workspace={pairs:new Int16Array(typed.length),scores:new Float64Array(CHANNELS.length),touch:touchMatrix(typed,evidence)};
+  for(const delta of recover?[0,1,-1,2,-2,3,-3]:[0,1,-1,2,-2]){
     if(Math.abs(delta)===2&&Math.min(typed.length,typed.length+delta)<5)continue;
     for(const entry of idx.lengths.get(joined.length+delta)||[]){
       const paths=[];
-      alignFeatures(typed,entry.keys,features=>paths.push(features),workspace);
+      (recover?alignRecovery:alignFeatures)(typed,entry.keys,features=>paths.push(features),workspace);
       if(paths.length)candidates.push({entry,paths,spaceMismatch:spaces?Math.abs(spaces-entry.spaces):0});
     }
   }
-  return {original,candidates};
+  return {original,candidates,length:joined.length};
 }
 // Calibrated on deterministic simulated typos; these are relative likelihood
 // weights, not probabilities measured on real performers or spectators.
-const READING_WEIGHTS=Object.freeze({gap:5.5,distance:.1,repeat:.6,prior:2,space:.4,channel:1,linear:.5,omission:-1.5,swap:2.5,swapNear:.5,twoBonus:.5});
+const READING_WEIGHTS=Object.freeze({gap:5.5,distance:.1,repeat:.6,prior:2,space:.4,channel:1,linear:.5,omission:-1.5,swap:2.5,swapNear:.5,twoBonus:.5,touch:1,mixed:1.5});
 function pathCost(f,w){
-  return w.linear*f.changes+w.channel*f.channel+w.gap*f.gap+w.distance*f.distance-w.repeat*f.repeats+w.omission*f.omission+w.swap*f.swap+w.swapNear*f.swapNear-(!f.gap&&!f.swap&&f.changes===2?w.twoBonus:0);
+  return (w.touch||0)*(f.touch||0)+(w.mixed||0)*(f.mixed||0)+w.linear*f.changes+w.channel*f.channel+w.gap*f.gap+w.distance*f.distance-w.repeat*f.repeats+w.omission*f.omission+w.swap*f.swap+w.swapNear*f.swapNear-(!f.gap&&!f.swap&&f.changes===2?w.twoBonus:0);
 }
-function rankFeatures(data,w=READING_WEIGHTS){
-  if(data.exact)return [matchCase(data.original,data.exact)];
+function scoreFeatures(data,w=READING_WEIGHTS){
   const candidates=[];
-  for(const c of data.candidates){
-    let best=Infinity;
-    for(const f of c.paths)best=Math.min(best,pathCost(f,w));
-    candidates.push({entry:c.entry,cost:best-w.prior*c.entry.score/1000+w.space*c.spaceMismatch});
+  for(const c of data.candidates||[]){
+    let best=Infinity,path=null;
+    for(const f of c.paths){const cost=pathCost(f,w);if(cost<best){best=cost;path=f}}
+    candidates.push({entry:c.entry,cost:best-w.prior*c.entry.score/1000+w.space*c.spaceMismatch,path});
   }
-  candidates.sort((a,b)=>a.cost-b.cost||b.entry.score-a.entry.score||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
+  return candidates.sort((a,b)=>a.cost-b.cost||b.entry.score-a.entry.score||a.entry.word.localeCompare(b.entry.word,'pt-BR'));
+}
+function formatRanked(original,candidates){
   const alts=[],seen=new Set();
   for(const {entry} of candidates){
     if(seen.has(entry.fold))continue;
-    seen.add(entry.fold);alts.push(matchCase(data.original,entry.word));
+    seen.add(entry.fold);alts.push(matchCase(original,entry.word));
     if(alts.length===3)break;
   }
   return alts;
 }
-// Reveal/history often ask for the same capture that was already evaluated
-// after typing. Bound the in-memory cache; no new storage or network activity.
+function rankFeatures(data,w=READING_WEIGHTS){
+  if(data.exact)return [matchCase(data.original,data.exact)];
+  return formatRanked(data.original,scoreFeatures(data,w));
+}
+// Separate category calibration permits later tuning without touching approved
+// entries or their individual familiarity scores.
+const CATEGORY_WEIGHTS=Object.freeze({
+  names:Object.freeze({...READING_WEIGHTS,omission:-2.3,prior:1,repeat:1.2}),
+  animals:Object.freeze({...READING_WEIGHTS,omission:-2.3,prior:2.5}),
+  objects:Object.freeze({...READING_WEIGHTS,omission:-2.3,prior:1.5,repeat:1.2}),
+  countries:Object.freeze({...READING_WEIGHTS,omission:-2.3,prior:2.5})
+});
+const RECOVERY_POLICY=Object.freeze({minLength:6,weakPerKey:1.2,maxPerKey:3.0,improvement:2,penalty:.8});
+function recoverRanked(primary,secondary,length,policy=RECOVERY_POLICY){
+  // Only recovery candidates within the calibrated cost limit may compete.
+  const accepted=secondary.filter(c=>(c.cost+policy.penalty)/length<=policy.maxPerKey);
+  if(!accepted.length)return primary;
+  const b=primary[0]?.cost??Infinity,a=accepted[0].cost+policy.penalty;
+  const merged=[...primary,...accepted.map(c=>({...c,cost:c.cost+policy.penalty}))].sort((x,y)=>x.cost-y.cost||y.entry.score-x.entry.score||x.entry.word.localeCompare(y.entry.word,'pt-BR'));
+  if(a+policy.improvement<b)return merged;
+  // When the original first choice is not clearly beaten, keep it first.
+  // The secondary decoder may still contribute a plausible alternative.
+  if(!primary.length)return merged;
+  return [primary[0],...merged.filter(c=>c.entry.fold!==primary[0].entry.fold)];
+}
+function readingWithEvidence(raw,category,evidence,policy=RECOVERY_POLICY,weights=null){
+  const data=candidateFeatures(raw,category,evidence);
+  if(data.exact)return [matchCase(data.original,data.exact)];
+  // Preserve the original substitution ranking when the highest-likelihood
+  // alignment has no missing/extra taps. Apply the category calibration to
+  // gap cases, where its improvements were independently validated.
+  let w=weights||READING_WEIGHTS,primary=scoreFeatures(data,w);
+  if(!weights&&(!primary.length||primary[0].path?.gap)){
+    w=CATEGORY_WEIGHTS[category]||READING_WEIGHTS;primary=scoreFeatures(data,w);
+  }
+  const length=data.length??0;
+  if(length<policy.minLength||(primary.length&&primary[0].cost/length<policy.weakPerKey))return formatRanked(data.original,primary);
+  const secondary=scoreFeatures(candidateFeatures(raw,category,evidence,true),w);
+  return formatRanked(data.original,recoverRanked(primary,secondary,length,policy));
+}
+// Cache ONLY string-based readings. Touch evidence stays inside the current
+// note in RAM, never in the global reading cache or the persisted touch log.
 const READING_CACHE=new Map();
-function reading(raw,category='names'){
+function reading(raw,category='names',evidence=null){
   const original=String(raw),id=normalizeCategory(category),key=id+'\0'+original;
+  if(Array.isArray(evidence)&&evidence.some(Boolean))return {alts:readingWithEvidence(original,id,evidence)};
   let alts=READING_CACHE.get(key);
   if(!alts){
-    alts=rankFeatures(candidateFeatures(original,id));
+    alts=readingWithEvidence(original,id,null);
     if(original.length<=128){
       if(READING_CACHE.size>=128)READING_CACHE.delete(READING_CACHE.keys().next().value);
       READING_CACHE.set(key,alts);

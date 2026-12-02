@@ -84,7 +84,7 @@ const sample=run(`(()=>{
  for(const [list,entries] of Object.entries(CATEGORY_DATA)){
    const dict=new Set(entries.map(([w])=>w));
    const verify=typed=>{
-     const {alts}=reading(typed,list);
+     const alts=rankFeatures(candidateFeatures(typed,list));
      if(alts.length>3)throw Error('too many results');
      for(const w of alts){
        if(!dict.has(w))throw Error('outside list: '+list+' '+typed+' '+w);
@@ -123,7 +123,7 @@ assert.equal(run("reading('GIRAFA','animals').alts[0]"),'GIRAFA');
 assert.equal(run("const copy=reading('Flavinae','names');copy.alts[0]='invented';reading('Flavinae','names').alts[0]"),'Flaviane');
 assert(run("READING_CACHE.size<=128"));
 // Verify the actual reveal function never renders the raw fallback, and old
-// cached history readings are recomputed instead of showing stale guesses.
+// history from consented presentations may be recalculated; older raw captures cannot.
 const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 const reveal=app.slice(app.indexOf('function doReveal(on){'),app.indexOf('/* keep a long phrase'));
 const settings=app.slice(app.indexOf('function renderSettings(){'),app.indexOf("document.querySelectorAll('input[name=\"wordList\"]').forEach(r=>r.addEventListener"));
@@ -134,7 +134,7 @@ function $(id){
 }
 const document={querySelectorAll:()=>[]};
 let S={wordList:'names',nb:'either',fx:'space',trig:'always',line:'3',clock:'24',platform:'ios'};
-let CAPS=[],CUR={o:'Flabuan',wordList:'names'},editing=true,secretWord='',revealing=false,noteDate='DATA';
+let consentPending=null,presentationAuthorized=true,CAPS=[],CUR={o:'Flabuan',wordList:'names',consented:true},editing=true,secretWord='',revealing=false,noteDate='DATA';
 function entryUpdate(){}
 function trickText(){return {o:CUR.o}}
 function vib(){}
@@ -145,11 +145,11 @@ let dictionaryFailed=false;
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function noteStartStyle(){return 'title'}
 `);
-run(reveal);run(settings);
+run(app.slice(app.indexOf('function captureReading(c)'),app.indexOf('function updateReading(c,raw)')));run(reveal);run(settings);
 assert.equal(run("doReveal(true); $('#nDate').textContent"),'Flaviana  ·  Flaviane  ·  Flaviano');
 assert.equal(run("doReveal(false); $('#nDate').textContent"),'DATA');
 assert.equal(run("CUR.o='Flebuan';doReveal(true);$('#nDate').textContent"),'Sem correspondência');
-const history=run("CAPS=[{o:'Flabuan',r:'Dksvism',wordList:'names',read:{alts:['Flabuan']},t:0},{o:'Flebuan',r:'X',wordList:'names',read:{alts:['Flebuan']},t:0}];renderSettings();$('#capList').innerHTML");
+const history=run("CAPS=[{o:'Flabuan',r:'Dksvism',wordList:'names',consented:true,read:{alts:['Flabuan']},t:0},{o:'Flebuan',r:'X',wordList:'names',consented:true,read:{alts:['Flebuan']},t:0}];renderSettings();$('#capList').innerHTML");
 assert(history.includes('Flaviane')&&history.includes('Sem correspondência'));
 assert(!history.includes('Flabuan')&&!history.includes('Flebuan'));
 console.log('Reveal and legacy history regressions: OK');

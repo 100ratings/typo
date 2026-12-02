@@ -320,3 +320,15 @@ html,body,#settings,#tutorial,#scroller,.ov{touch-action:pan-y}
 #settings [hidden]{display:none!important}
 #settings #presetField{text-align:left;width:100%;min-height:38px}
 #settings #presetStatus:empty{display:none}
+/* Pre-typing consent only; the existing notes and keyboard styles are untouched. */
+.touch-consent{position:fixed;inset:0;z-index:8999;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);background:rgba(0,0,0,.45);overflow-y:auto;touch-action:pan-y}
+.touch-consent[hidden]{display:none}
+.touch-consent-card{width:100%;max-width:400px;max-height:100%;overflow-y:auto;background:var(--sGrp);color:var(--hText);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.24);padding:22px}
+.touch-consent-card h2{font-size:21px;line-height:1.2;letter-spacing:-.3px;text-align:center;margin:0 0 14px}
+.touch-consent-card p{font-size:15px;line-height:1.45;margin:0 0 12px}
+.touch-consent-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.touch-consent-actions button{display:block;min-height:48px;width:100%;border:1px solid var(--sSep);border-radius:11px;background:var(--sBg);color:var(--hText);font-weight:600;font-size:16px;padding:10px 12px}
+.touch-consent-actions button:active{background:var(--hPress)}
+.touch-consent-actions button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+
+.touch-consent [hidden]{display:none!important}

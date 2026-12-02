@@ -280,7 +280,6 @@ function sealA(raw,targetLine){
   forceWord=(CUR?.o===secretWord?captureReading(CUR):reading(secretWord,CUR?.wordList||S.wordList)).alts[0]||'';
   touchOffsets.fill(null);
   twoStage='b';twoTargetLine=targetLine;forceIdx=0;forceStart=-1;forceDone=false;deleteCapture='';
-  requestParticipantConsent('b');
   return true;
 }
 function trickState(){
@@ -791,35 +790,13 @@ function fmtDate(d){
   return ds+' às '+ts;
 }
 let noteDate='';
-function requestParticipantConsent(stage){
-  presentationAuthorized=false;consentPending=stage;
-  touchOffsets.fill(null);resetKeyboardTouches();pendingInputs=[];
-  const panel=$('#participantConsent');
-  $('#consentA').hidden=stage==='b';
-  $('#consentB').hidden=stage!=='b';
-  $('#consentTwo').hidden=stage==='b'||!S.twoPp;
-  notes.inert=true;panel.hidden=false;panel.focus?.({preventScroll:true});
-}
 function dismissParticipantConsent(){
-  consentPending=null;notes.inert=false;$('#participantConsent').hidden=true;
+  consentPending=null;notes.inert=false;const panel=$('#participantConsent');if(panel)panel.hidden=true;
 }
-function chooseParticipantConsent(accepted){
-  if(!consentPending||current!=='notes')return;
-  const stage=consentPending;dismissParticipantConsent();
-  presentationAuthorized=accepted===true;
-  if(stage==='a')CUR.consented=presentationAuthorized;
-  // A declined or B declined: no capture or replacement for this participant.
-  // The previous participant's already-consented history remains unchanged.
-  touchOffsets.fill(null);resetKeyboardTouches();lastKeyAt=Date.now();
-  if(!presentationAuthorized){forceWord='';forceDone=true;secretWord='';deleteCapture=''}
-  render();
-}
-$('#participantConsentYes').addEventListener('click',()=>chooseParticipantConsent(true));
-$('#participantConsentNo').addEventListener('click',()=>chooseParticipantConsent(false));
 function perform(instant=false){
-  presentationAuthorized=false;dismissParticipantConsent();
+  presentationAuthorized=true;dismissParticipantConsent();
   resetKeyboardTouches(); pendingInputs=[];
-  CUR={o:'',r:'',t:Date.now(),wordList:S.wordList,consented:false};
+  CUR={o:'',r:'',t:Date.now(),wordList:S.wordList,consented:true};
   tm=[]; touchOffsets=[]; evidenceRevision=0; lastReadRevision=-1; phase='normal'; lastKeyAt=Date.now(); hadNormal=false; trickUsed=false; trickChars=0;
   resetTwo();
   
@@ -832,7 +809,7 @@ function perform(instant=false){
   notes.classList.add('noanim');
   // On a real launch, the first rendered frame is already the editing state.
   editing=instant; notes.classList.toggle('editing',instant);
-  show('notes'); fitHeight(); syncPoolHaptics(); buildQT(); buildKB(); scroller.scrollTop=0; render();requestParticipantConsent('a');
+  show('notes'); fitHeight(); syncPoolHaptics(); buildQT(); buildKB(); scroller.scrollTop=0; render();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     notes.classList.remove('noanim');
     if(!instant) setEditing(true);

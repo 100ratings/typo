@@ -123,7 +123,7 @@ assert.equal(run("reading('GIRAFA','animals').alts[0]"),'GIRAFA');
 assert.equal(run("const copy=reading('Flavinae','names');copy.alts[0]='invented';reading('Flavinae','names').alts[0]"),'Flaviane');
 assert(run("READING_CACHE.size<=128"));
 // Verify the actual reveal function never renders the raw fallback, and old
-// history from consented presentations may be recalculated; older raw captures cannot.
+// history is recalculated from stored keystrokes when a validated touch reading is unavailable.
 const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 const reveal=app.slice(app.indexOf('function doReveal(on){'),app.indexOf('/* keep a long phrase'));
 const settings=app.slice(app.indexOf('function renderSettings(){'),app.indexOf("document.querySelectorAll('input[name=\"wordList\"]').forEach(r=>r.addEventListener"));
@@ -135,7 +135,7 @@ function $(id){
 const window={__notasHapticLevels:false};
 const document={querySelectorAll:()=>[]};
 let S={wordList:'names',nb:'either',fx:'space',trig:'always',line:'3',clock:'24',platform:'ios'};
-let consentPending=null,presentationAuthorized=true,CAPS=[],CUR={o:'Flabuan',wordList:'names',consented:true},editing=true,secretWord='',revealing=false,noteDate='DATA';
+let CAPS=[],CUR={o:'Flabuan',wordList:'names'},editing=true,secretWord='',revealing=false,noteDate='DATA';
 function entryUpdate(){}
 function trickText(){return {o:CUR.o}}
 function vib(){}

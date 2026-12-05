@@ -24,7 +24,8 @@
     try { bridge.postMessage({op,id,...args}); }
     catch (e) { clearTimeout(timer);pending.delete(id);reject(e); }
   });
-  window.__notasPulse = (ms) => { try { bridge.postMessage({op:'haptic',ms}); } catch (_) {} };
+  window.__notasHapticLevels = true;
+  window.__notasPulse = (ms,level) => { try { bridge.postMessage({op:'haptic',ms,...(['subtle','natural','marked'].includes(level)?{level}:{})}); } catch (_) {} };
   const mark = e => {
     if (!e.isTrusted || window.__notasInteracted) return;
     window.__notasInteracted = true;

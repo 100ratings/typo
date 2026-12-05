@@ -61,7 +61,7 @@ private final class ReleaseStore {
     func adaptedApp(_ original: String) throws -> String {
         var s=original
         try replace(&s, #"const HAP='<input type="checkbox" switch class="hap-sw" tabindex="-1">';"#, "const HAP='';")
-        try replace(&s, "const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};", "const vib=ms=>window.__notasPulse(ms);")
+        try replace(&s, "const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}};", "const vib=ms=>window.__notasPulse(ms,ms===8||ms===20?S.hapticLevel:undefined);")
         try replace(&s, "'--appH', pushedDown ? window.innerHeight+'px' : '100lvh'", "'--appH', 'var(--notas-native-height,100lvh)'")
         try replace(&s, "function makePresetLink(source,base=location.href)", #"function makePresetLink(source,base="https://100ratings.github.io/typo/")"#)
         try replace(&s, "function presetFromLink(value,base=location.href)", #"function presetFromLink(value,base="https://100ratings.github.io/typo/")"#)
@@ -197,6 +197,8 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
     private var checking=false,downloading=false,checkedLaunch=false
     private var feedback=UISelectionFeedbackGenerator()
     private var impact=UIImpactFeedbackGenerator(style:.light)
+    private var subtle=UIImpactFeedbackGenerator(style:.soft)
+    private var marked=UIImpactFeedbackGenerator(style:.medium)
     override var preferredStatusBarStyle:UIStatusBarStyle { traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent }
     override var supportedInterfaceOrientations:UIInterfaceOrientationMask { .portrait }
     override var prefersStatusBarHidden:Bool { false }
@@ -218,7 +220,7 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
         web.scrollView.pinchGestureRecognizer?.isEnabled=false
         view.addSubview(web)
         let overlay=UIView(frame:view.bounds);overlay.backgroundColor = .systemBackground;overlay.autoresizingMask=[.flexibleWidth,.flexibleHeight];view.addSubview(overlay);cover=overlay
-        feedback.prepare();impact.prepare()
+        feedback.prepare();impact.prepare();subtle.prepare();marked.prepare()
     }
     private func geometry()->[String:Double]{
         let i=view.safeAreaInsets
@@ -278,7 +280,13 @@ private final class NotesController: UIViewController, WKNavigationDelegate, WKS
               let body=message.body as? [String:Any],let op=body["op"] as? String else{return}
         if op=="haptic"{
             let ms=body["ms"] as? Int ?? 8
-            if ms>=12 {impact.impactOccurred();impact.prepare()} else {feedback.selectionChanged();feedback.prepare()}
+            switch body["level"] as? String {
+            case "subtle": subtle.impactOccurred();subtle.prepare()
+            case "natural": feedback.selectionChanged();feedback.prepare()
+            case "marked": marked.impactOccurred();marked.prepare()
+            default:
+                if ms>=12 {impact.impactOccurred();impact.prepare()} else {feedback.selectionChanged();feedback.prepare()}
+            }
             return
         }
         if op=="ready"{reveal();return}

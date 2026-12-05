@@ -17,5 +17,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Notas-IPA
-          path: build-ios/Notas-1.0.23.ipa
+          path: build-ios/Notas-1.0.26.ipa
           if-no-files-found: error

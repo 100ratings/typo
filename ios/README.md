@@ -13,3 +13,6 @@ This branch adds an independent iOS ARM64 wrapper around the unchanged Notɑs 1.
 - Native-only code changes still require a fresh IPA. An unsigned/ad-hoc-signed package must be signed with an authorized device profile before installation.
 
 Run `bash ios/build.sh` on macOS with Xcode. The GitHub Actions workflow compiles and uploads the IPA. The JS regression tests are executed before compilation. Physical vibration and iOS first-frame behavior require testing on a real phone; unit and compilation tests cannot prove those properties.
+
+## 1.0.26
+The native bridge supports Sutil (soft impact), Natural (selection feedback, unchanged keyboard default), and Marcante (medium impact). The test uses the same selected profile as the keyboard. Web-only and older IPA builds do not display the selector. Physical feel must be verified on a real device.

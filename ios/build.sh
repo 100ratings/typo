@@ -19,5 +19,5 @@ codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 file "$APP/Notas"
 xcrun vtool -show-build "$APP/Notas"
-(cd "$OUT" && zip -q -r Notas-1.0.23.ipa Payload)
-unzip -t "$OUT/Notas-1.0.23.ipa" | tail -1
+(cd "$OUT" && zip -q -r Notas-1.0.26.ipa Payload)
+unzip -t "$OUT/Notas-1.0.26.ipa" | tail -1

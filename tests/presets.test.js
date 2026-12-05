@@ -43,6 +43,8 @@ for(let n=0;n<5000;n++){
 const desired={...defaults,wordList:'animals',fx:'letter',trig:'line',line:'3',keepFirst:false,haptics:false};
 const link=api.makePresetLink(desired),token=new URL(link).hash.slice(8);
 const rawToken=o=>btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const legacy={...defaults};delete legacy.hapticLevel;assert.equal(api.decodePreset(rawToken({v:1,s:legacy})).hapticLevel,'natural');
+assert.equal(api.decodePreset(rawToken({v:1,s:{...defaults,hapticLevel:'invalid'}})),null);
 for(const invalid of ['','!','abc','x'.repeat(2049),rawToken({v:2,s:defaults}),rawToken({v:1,s:{...defaults,haptics:'false'}}),rawToken({v:1,s:{...defaults,line:'0'}}),rawToken({v:1,s:{wordList:'animals'}}),rawToken({v:1,s:null})]){
   assert.equal(api.decodePreset(invalid),null);
   const b=boot({url:base+'#config='+invalid,storage:{'typo.settings':desired}});

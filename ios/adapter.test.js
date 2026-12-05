@@ -10,6 +10,9 @@ async function testBridge(){
  assert.equal(css['--notas-safe-top'],'47px');assert.equal(css['--notas-safe-bottom'],'34px');assert.equal(count,1);
  await context.__notasReady();assert(messages.some(m=>m.op==='ready'));
  context.__notasPulse(8);context.__notasPulse(20);assert.deepEqual(messages.filter(m=>m.op==='haptic').map(m=>m.ms),[8,20]);
+ assert.equal(context.__notasHapticLevels,true);
+ for(const level of ['subtle','natural','marked']){context.__notasPulse(8,level);assert.equal(messages.at(-1).level,level);context.__notasPulse(20,level);assert.equal(messages.at(-1).level,level)}
+ context.__notasPulse(12,'invalid');assert.equal(messages.at(-1).level,undefined);
  handler.pointerdown({isTrusted:false});assert.equal(context.__notasInteracted,false);
  handler.touchstart({isTrusted:true});handler.pointerdown({isTrusted:true});assert.equal(context.__notasInteracted,true);assert.equal(messages.filter(m=>m.op==='interaction').length,1);
  const req=context.__notasRequest('copy',{link:'test'});const id=messages.at(-1).id;context.__notasReply(id,{ok:true});await req;

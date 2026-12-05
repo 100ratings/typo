@@ -27,12 +27,12 @@ const JSONof=s=>JSON.parse(JSON.stringify(run(s)));
 const state=()=>JSONof('({text,real,tm,touchOffsets,secretWord,forceWord:typeof forceWord==="undefined"?null:forceWord,twoStage:typeof twoStage==="undefined"?null:twoStage})');
 const word=(s,category)=>run('reading('+JSON.stringify(s)+','+JSON.stringify(category)+').alts[0]');
 function type(s){for(const ch of s){now+=120;run('trickState()');if(ch==='\n')run('doReturn()');else if(ch===' ')run('doSpace()');else run('shift=false;insertChar('+JSON.stringify(ch)+')')}}
-function tapReturn(){now+=120;run('doReturn()');acceptPending()}
+function tapReturn(){now+=120;run('doReturn()');}
 function wait(sec){now+=sec*1000}
 function erase(kind){
   if(kind==='new'){run('finishNote()');el('#nNew').events.click();return}
   const method=kind==='all'?'doDelete(false,true)':kind==='word'?'doDelete(true)':'doDelete(false)';
-  for(let i=0;run('text.length')>0;i++){assert(i<256,'erase stalled');now+=80;run(method);acceptPending()}
+  for(let i=0;run('text.length')>0;i++){assert(i<256,'erase stalled');now+=80;run(method);}
 }
 function boot(opts){
   Object.assign(c.S,{twoPp:true,twoCont:false,twoFree:false,trig:'line',line:'3',armS:'5',relS:'5',fx:'letter',nb:'either',keepFirst:false,lockSpace:true,lockQT:true,underline:false,decoy:true,platform:'ios',region:'uk',clock:'24',wordList:'animals',...opts});

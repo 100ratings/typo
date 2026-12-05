@@ -132,6 +132,7 @@ function $(id){
   if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',style:{},classList:{toggle(){}},getBoundingClientRect:()=>({top:100,bottom:50})});
   return elements.get(id);
 }
+const window={__notasHapticLevels:false};
 const document={querySelectorAll:()=>[]};
 let S={wordList:'names',nb:'either',fx:'space',trig:'always',line:'3',clock:'24',platform:'ios'};
 let consentPending=null,presentationAuthorized=true,CAPS=[],CUR={o:'Flabuan',wordList:'names',consented:true},editing=true,secretWord='',revealing=false,noteDate='DATA';

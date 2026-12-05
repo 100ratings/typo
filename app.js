@@ -1,17 +1,17 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.25';
+const VERSION='1.0.26';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 /* ===== Shared configuration: explicit, versioned allowlist, never captured data ===== */
-const PRESET_DEFAULTS=Object.freeze({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hold:'700',kbRaise:'0'});
-const PRESET_ENUMS=Object.freeze({platform:['ios','android'],noteStart:['title','heading','subheading','body'],wordList:['names','animals','objects','countries'],trig:['always','pause','line'],armS:['5','10','15','20'],relS:['5','10','15','20'],line:['1','2','3','4','5'],fx:['space','letter'],nb:['left','right','either','random'],region:['uk','us'],clock:['12','24'],hold:['450','700','1100'],kbRaise:['0','20','40','60']});
+const PRESET_DEFAULTS=Object.freeze({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hapticLevel:'natural',hold:'700',kbRaise:'0'});
+const PRESET_ENUMS=Object.freeze({platform:['ios','android'],noteStart:['title','heading','subheading','body'],wordList:['names','animals','objects','countries'],trig:['always','pause','line'],armS:['5','10','15','20'],relS:['5','10','15','20'],line:['1','2','3','4','5'],fx:['space','letter'],nb:['left','right','either','random'],region:['uk','us'],clock:['12','24'],hold:['450','700','1100'],hapticLevel:['subtle','natural','marked'],kbRaise:['0','20','40','60']});
 function validPresetValue(k,v){return typeof PRESET_DEFAULTS[k]==='boolean'?typeof v==='boolean':PRESET_ENUMS[k].includes(v)}
 function presetSnapshot(source,strict=false){
   if(!source||typeof source!=='object'||Array.isArray(source))return null;
   const out={};
   for(const k of Object.keys(PRESET_DEFAULTS)){
     const valid=Object.prototype.hasOwnProperty.call(source,k)&&validPresetValue(k,source[k]);
-    if(strict&&!valid)return null;
+    if(strict&&!valid&&!(k==='hapticLevel'&&!Object.prototype.hasOwnProperty.call(source,k)))return null;
     out[k]=valid?source[k]:PRESET_DEFAULTS[k];
   }
   if(out.twoPp&&out.trig==='always')out.trig='line';
@@ -36,6 +36,7 @@ function presetFromLink(value,base=location.href){
 const storedSettings=LS.get('typo.settings',null);
 const S=Object.assign({},PRESET_DEFAULTS,storedSettings||{});
 S.wordList=normalizeCategory(S.wordList);
+if(!validPresetValue('hapticLevel',S.hapticLevel))S.hapticLevel='natural';
 const saveS=()=>LS.set('typo.settings',S);
 let presetStatus='';
 const presetStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
@@ -224,6 +225,7 @@ $('#presetApply').addEventListener('click',()=>{
   applyPreset(value);$('#presetField').value='';$('#presetFieldRow').hidden=true;$('#presetApply').hidden=true;renderSettings();
 });
 function renderSettings(){
+ $('#rowHapticLevel').classList.toggle('hide',!(window.__notasHapticLevels===true&&S.haptics));
  document.querySelectorAll('input[name="wordList"]').forEach(r=>{r.checked=r.value===S.wordList});
  document.querySelectorAll('input[name="noteStart"]').forEach(r=>{r.checked=r.value===noteStartStyle()});
  document.querySelectorAll('.seg').forEach(seg=>{const key=seg.dataset.set;seg.querySelectorAll('label').forEach(l=>{if(!l.querySelector('.hap-sw'))l.insertAdjacentHTML('afterbegin',HAP);l.setAttribute('role','button');l.classList.toggle('sel',String(S[key])===l.dataset.v);})});

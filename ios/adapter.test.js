@@ -40,3 +40,5 @@ async function scenario({auto=true,remote='1.0.24',click=false,clickAfter=false,
  assert.equal((await scenario({deny:true})).reloaded,0);
  console.log('Native bridge: geometry, first paint, haptics, single interaction message, request success/failure, 9 update scenarios passed');
 })().catch(e=>{console.error(e);process.exit(1)});
+
+// The settings regression fixture models browsers without the native adapter.

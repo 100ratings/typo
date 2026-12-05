@@ -150,7 +150,7 @@ run(app.slice(app.indexOf('function captureReading(c)'),app.indexOf('function up
 assert.equal(run("doReveal(true); $('#nDate').textContent"),'Flaviana  ·  Flaviane  ·  Flaviano');
 assert.equal(run("doReveal(false); $('#nDate').textContent"),'DATA');
 assert.equal(run("CUR.o='Flebuan';doReveal(true);$('#nDate').textContent"),'Sem correspondência');
-const history=run("CAPS=[{o:'Flabuan',r:'Dksvism',wordList:'names',consented:true,read:{alts:['Flabuan']},t:0},{o:'Flebuan',r:'X',wordList:'names',consented:true,read:{alts:['Flebuan']},t:0}];renderSettings();$('#capList').innerHTML");
+const history=run("CAPS=[{o:'Flabuan',r:'Dksvism',wordList:'names',read:{alts:['Flabuan']},t:0},{o:'Flebuan',r:'X',wordList:'names',read:{alts:['Flebuan']},t:0}];renderSettings();$('#capList').innerHTML");
 assert(history.includes('Flaviane')&&history.includes('Sem correspondência'));
 assert(!history.includes('Flabuan')&&!history.includes('Flebuan'));
 console.log('Reveal and legacy history regressions: OK');

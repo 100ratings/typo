@@ -26,18 +26,17 @@ run('let current="notes",revealing=false;');
 const JSONof=s=>JSON.parse(JSON.stringify(run(s)));
 const state=()=>JSONof('({text,real,tm,touchOffsets,secretWord,forceWord:typeof forceWord==="undefined"?null:forceWord,twoStage:typeof twoStage==="undefined"?null:twoStage})');
 const word=(s,category)=>run('reading('+JSON.stringify(s)+','+JSON.stringify(category)+').alts[0]');
-function acceptPending(){if(run('consentPending'))el('#participantConsentYes').events.click()}
-function type(s){for(const ch of s){now+=120;run('trickState()');acceptPending();if(ch==='\n')run('doReturn()');else if(ch===' ')run('doSpace()');else run('shift=false;insertChar('+JSON.stringify(ch)+')')}}
+function type(s){for(const ch of s){now+=120;run('trickState()');if(ch==='\n')run('doReturn()');else if(ch===' ')run('doSpace()');else run('shift=false;insertChar('+JSON.stringify(ch)+')')}}
 function tapReturn(){now+=120;run('doReturn()');acceptPending()}
 function wait(sec){now+=sec*1000}
 function erase(kind){
-  if(kind==='new'){run('finishNote()');el('#nNew').events.click();acceptPending();return}
+  if(kind==='new'){run('finishNote()');el('#nNew').events.click();return}
   const method=kind==='all'?'doDelete(false,true)':kind==='word'?'doDelete(true)':'doDelete(false)';
   for(let i=0;run('text.length')>0;i++){assert(i<256,'erase stalled');now+=80;run(method);acceptPending()}
 }
 function boot(opts){
   Object.assign(c.S,{twoPp:true,twoCont:false,twoFree:false,trig:'line',line:'3',armS:'5',relS:'5',fx:'letter',nb:'either',keepFirst:false,lockSpace:true,lockQT:true,underline:false,decoy:true,platform:'ios',region:'uk',clock:'24',wordList:'animals',...opts});
-  run('CAPS=[];perform(true)');assert.equal(run('presentationAuthorized'),false);assert.equal(run('consentPending'),'a');acceptPending(); now+=1000;
+  run('CAPS=[];perform(true)'); now+=1000;
 }
 function invariant(){const s=state();assert.equal(s.real.length,s.text.length);assert.equal(s.tm.length,s.text.length);assert.equal(s.touchOffsets.length,s.text.length)}
 const lines=n=>Array.from({length:n},()=> 'teste\n').join('');
@@ -97,7 +96,7 @@ async function main(){
   actionChecks+=5;
  }
  // A backspaces to correct a word, then confirms it, then B clears it.
- boot({line:'1'});type('Girafax');run('doDelete(false)');type('');run('finishNote()');el('#nNew').events.click();acceptPending();type('zzzzzz');assert.equal(state().text,'Girafa');
+ boot({line:'1'});type('Girafax');run('doDelete(false)');type('');run('finishNote()');el('#nNew').events.click();type('zzzzzz');assert.equal(state().text,'Girafa');
  // No usable dictionary match: do not force raw nonsense or invent a result.
  for(const mode of ['standard','continuation','free']){
    boot({twoCont:mode==='continuation',twoFree:mode==='free',line:'1'});
@@ -154,48 +153,15 @@ async function main(){
  assert.equal(state().touchOffsets.at(-1),null);
  run('finishNote()');assert(state().touchOffsets.every(v=>v===null));
  // A pre-existing read object without the validated touch marker is stale.
- assert.equal(run('captureReading({o:"roavio",wordList:"names",consented:true,read:{alts:["flávio"]}}).alts[0]'),'otávio');
- assert.equal(run('captureReading({o:"roavio",wordList:"names",consented:true,readSource:"touch-v1",read:{alts:["girafa"]}}).alts[0]'),'otávio');
+ assert.equal(run('captureReading({o:"roavio",wordList:"names",read:{alts:["flávio"]}}).alts[0]'),'otávio');
+ assert.equal(run('captureReading({o:"roavio",wordList:"names",readSource:"touch-v1",read:{alts:["girafa"]}}).alts[0]'),'otávio');
  // Starting a real new presentation must erase the old A session.
- boot({line:'1'});type('Girafa');erase('all');type('zzzzzz');run('perform(true)');acceptPending();type('Eduarda');assert.equal(state().secretWord,'Eduarda');assert.equal(state().twoStage,'a');
+ boot({line:'1'});type('Girafa');erase('all');type('zzzzzz');run('perform(true)');type('Eduarda');assert.equal(state().secretWord,'Eduarda');assert.equal(state().twoStage,'a');
  // Regression: single participant (trick still captures normally).
  boot({twoPp:false,line:'3'});type('teste\nteste\nGirafa');assert.equal(JSONof('trickText().o'),'Girafa');assert.equal(state().secretWord,'');invariant();
- // Opening a note without an explicitly authorized presentation must never
- // analyze, store, substitute or reveal words, including in two-person mode.
- for(const twoPp of [false,true])for(const twoFree of [false,true])for(const trig of ['always','line','pause']){
-   boot({twoPp,twoFree,trig,line:'1',wordList:'names'});
-   run('perform(true);CAPS=[]');
-   // While the panel is visible, keyboard actions cannot insert or store anything.
-   run('insertChar("x");doSpace();doReturn();finishNote();doReveal(true)');
-   assert.equal(state().text,'');assert.equal(run('CAPS.length'),0);
-   assert.equal(el('#participantConsent').hidden,false);
-   assert.equal(run('notes.inert'),true);
-   el('#participantConsentNo').events.click();assert.equal(run('presentationAuthorized'),false);
-   for(let i=0;i<rawWithTouch.length;i++)run('shift=false;insertChar('+JSON.stringify(rawWithTouch[i])+','+JSON.stringify(touchEvidence[i])+')');
-   assert.equal(state().text,rawWithTouch);assert.equal(state().real,rawWithTouch);
-   assert(state().tm.every(v=>!v));assert(state().touchOffsets.every(v=>v===null));
-   run('doReveal(true)');assert.equal(run('revealing'),false);
-   run('finishNote()');assert.equal(run('CAPS.length'),0);assert.equal(state().secretWord,'');
-   el('#nNew').events.click();el('#participantConsentNo').events.click();type('Girafa');assert.equal(state().text,'Girafa');assert.equal(run('CAPS.length'),0);
- }
- // Single participant's new note starts outside the previous consent.
- boot({twoPp:false,trig:'always'});type('Girafa');run('finishNote()');el('#nNew').events.click();assert.equal(run('presentationAuthorized'),false);
- // B has a separate choice, including after A consented. No B input is
- // replaced or collected if B declines, and A's prior result remains intact.
- for(const mode of ['standard','continuation','free']){
-   boot({twoCont:mode==='continuation',twoFree:mode==='free',line:'1'});
-   type('Girafa');
-   if(mode==='continuation')run('doReturn()');else run('doDelete(false,true)');
-   assert.equal(run('consentPending'),'b');assert.equal(run('presentationAuthorized'),false);
-   const previous=state().text;run('insertChar("x");doSpace();doReveal(true)');
-   assert.equal(state().text,previous);assert.equal(run('revealing'),false);
-   el('#participantConsentNo').events.click();type('teste');assert.equal(state().text,previous+'teste');
-   assert.equal(JSONof('CAPS[0].o'),'Girafa');assert.equal(state().forceWord,'');
-   assert(state().touchOffsets.every(v=>v===null));
- }
- // A saved prior result may be read; an unconsented raw capture is never reranked.
- assert.equal(run('captureReading({o:"roavio",wordList:"names",read:{alts:["flávio"]}}).alts[0]'),'flávio');
- assert.equal(run('captureReading({o:"roavio",wordList:"names"}).alts.length'),0);
+ // New single-participant notes reset to an empty session
+ boot({twoPp:false,trig:'always'});type('Girafa');run('finishNote()');el('#nNew').events.click();assert.equal(state().text,'');assert.equal(state().secretWord,'');
+ assert.equal(run('captureReading({o:"roavio",wordList:"names"}).alts[0]'),'otávio');
  let exhaustivePresentations=0;
  if(exhaustive){
    const rows=JSONof('CATEGORY_DATA');

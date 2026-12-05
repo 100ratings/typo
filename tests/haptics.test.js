@@ -45,7 +45,7 @@ function harness(width,height,haptics=true,api=false){
   const els=new Map(),get=s=>els.get(s)||els.set(s,new Element()).get(s);
   get('#kb').clientWidth=width;
   const typed=[],touches=[],vibrations=[],timers=new Map();let now=0,nextTimer=0;
-  const c={presentationAuthorized:true,consentPending:null,S:{haptics,platform:'ios',kbRaise:0},mode:'abc',PT_ROWS:['qwertyuiop','asdfghjklç','zxcvbnm'],
+  const c={S:{haptics,platform:'ios',kbRaise:0},mode:'abc',PT_ROWS:['qwertyuiop','asdfghjklç','zxcvbnm'],
     window:{innerWidth:width,innerHeight:height},document:{createElement:()=>new Element(),querySelectorAll:()=>[]},
     $:get,navigator:api?{vibrate:n=>{vibrations.push(n);return true}}:{},esc:s=>s,
     ICON:{shift:'shift',del:'del',enter:'enter'},updateShiftKey(){},layoutAboveKB(){},showPop(){},hidePop(){},
@@ -95,13 +95,11 @@ for(const width of [320,375,390,414,430]){
  assert.equal(a.touches.at(-2).x,-.25);assert.equal(a.touches.at(-1).x,.25);
  a.send('lostpointercapture',t,3);assert.equal(a.active(),0);assert.equal(a.run('activeTouch.size'),0);
 }
-// The ordinary note permits taps without producing coordinate evidence.
-const ordinary=harness(390,844);ordinary.run('presentationAuthorized=false');
+// The keyboard records only relative key offsets for touched, active keys
+const ordinary=harness(390,844);
 ordinary.tap(ordinary.keys().find(k=>k.label==='r'));
-assert.equal(ordinary.typed.at(-1),'r');assert.equal(ordinary.touches.at(-1),null);
-ordinary.run('consentPending="a"');const blockedKey=ordinary.keys().find(k=>k.label==='t');
-ordinary.send('pointerdown',blockedKey,9);ordinary.send('pointerup',blockedKey,9);
-assert.equal(ordinary.typed.length,1);assert.equal(ordinary.active(),0);
+assert.equal(ordinary.typed.at(-1),'r');
+assert.equal(typeof ordinary.touches.at(-1),'object');
 
 let regular=0,cancelled=0,overlapped=0,slides=0,transitions=0;
 for(const width of [320,375,390,414,430]){

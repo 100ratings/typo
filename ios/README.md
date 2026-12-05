@@ -9,3 +9,5 @@ The notes view opens directly without an additional confirmation screen
 Build using `bash ios/build.sh` on macOS with Xcode, or download the GitHub Actions IPA artifact
 
 Native-only changes require a new signed IPA for the authorized device, web content updates continue through GitHub
+
+The regression tests cover native haptic bridge compatibility, typing, and dual-participant handoff without a dialog

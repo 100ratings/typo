@@ -73,7 +73,7 @@ assert.equal(direct.data.get('typo.settings'),JSON.stringify(desired));
 direct.loc.hash='config='+token;direct.listeners.hashchange();assert.equal(direct.reloads(),1);
 assert(!html.includes('<section id="home"'));
 assert(!source.includes("show('home')"));
-assert.match(source,/#setBack'\)\.addEventListener\('click',e=>\{if\(!notHap\(e\)&&!dictionaryFailed\)perform\(true\)\}/);
+assert.match(source,/ensureExtraDictionary\(\)\.then/);
 assert.match(source,/function leaveNote\(\)\{.*exitToSettings\(\)/);
 assert.match(source,/if\(current==='boot'&&!updateReloading\)perform\(true\)/);
 assert.match(source,/if\(location.hash.startsWith\('#config='\)\)url.hash=location.hash/);

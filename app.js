@@ -1,10 +1,10 @@
 /* TYPO PT-BR | versão de demonstração local para revisão do autor. */
 'use strict';
-const VERSION='1.0.26';
+const VERSION='1.0.27';
 const LS={get(k,d){try{let v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 /* ===== Shared configuration: explicit, versioned allowlist, never captured data ===== */
 const PRESET_DEFAULTS=Object.freeze({twoPp:false,twoCont:false,twoFree:false,launch:false,decoy:true,platform:'ios',noteStart:'title',wordList:'names',trig:'always',armS:'10',relS:'10',line:'3',lockSpace:false,lockQT:true,fx:'space',keepFirst:true,nb:'either',underline:true,region:'uk',clock:'24',haptics:true,hapticLevel:'natural',hold:'700',kbRaise:'0'});
-const PRESET_ENUMS=Object.freeze({platform:['ios','android'],noteStart:['title','heading','subheading','body'],wordList:['names','animals','objects','countries'],trig:['always','pause','line'],armS:['5','10','15','20'],relS:['5','10','15','20'],line:['1','2','3','4','5'],fx:['space','letter'],nb:['left','right','either','random'],region:['uk','us'],clock:['12','24'],hold:['450','700','1100'],hapticLevel:['subtle','natural','marked'],kbRaise:['0','20','40','60']});
+const PRESET_ENUMS=Object.freeze({platform:['ios','android'],noteStart:['title','heading','subheading','body'],wordList:['names','animals','objects','countries','dictionary'],trig:['always','pause','line'],armS:['5','10','15','20'],relS:['5','10','15','20'],line:['1','2','3','4','5'],fx:['space','letter'],nb:['left','right','either','random'],region:['uk','us'],clock:['12','24'],hold:['450','700','1100'],hapticLevel:['subtle','natural','marked'],kbRaise:['0','20','40','60']});
 function validPresetValue(k,v){return typeof PRESET_DEFAULTS[k]==='boolean'?typeof v==='boolean':PRESET_ENUMS[k].includes(v)}
 function presetSnapshot(source,strict=false){
   if(!source||typeof source!=='object'||Array.isArray(source))return null;
@@ -199,7 +199,11 @@ function onLaunchTap(e){ e.preventDefault(); const ov=$('#launchOv'); ov.onpoint
 
 $('#toTutorial').addEventListener('click',e=>{if(!notHap(e))show('tutorial')});
 $('#tutBack').addEventListener('click',e=>{if(!notHap(e))show('settings')});
-$('#setBack').addEventListener('click',e=>{if(!notHap(e)&&!dictionaryFailed)perform(true)});
+$('#setBack').addEventListener('click',e=>{
+ if(notHap(e)||dictionaryFailed)return;
+ if(S.wordList!=='dictionary'||CATEGORY_INDEX.get('dictionary')?.expanded){perform(true);return}
+ ensureExtraDictionary().then(()=>{if(current==='settings'&&!dictionaryFailed&&S.wordList==='dictionary')perform(true)}).catch(()=>{});
+});
 $('#launchPresentation').addEventListener('click',()=>{if(S.launch&&HOMEIMG)startPerform()});
 $('#dictionaryRetry').addEventListener('click',()=>location.reload());
 function renderPresetStatus(){$('#presetStatus').textContent=presetStatus}
@@ -223,7 +227,26 @@ $('#presetApply').addEventListener('click',()=>{
   if(!value){presetFeedback('Link de configuração inválido ou incompatível');return}
   applyPreset(value);$('#presetField').value='';$('#presetFieldRow').hidden=true;$('#presetApply').hidden=true;renderSettings();
 });
+let extraDictionaryLoading=null,extraDictionaryError='';
+function extraDictionaryStatus(){
+ const el=$('#extraDictionaryStatus');if(!el)return;
+ el.textContent=S.wordList!=='dictionary'?'':CATEGORY_INDEX.get('dictionary')?.expanded?'Dicionário pronto para usar, 319.480 entradas':extraDictionaryError?'Falha ao carregar a lista, toque em Notas para tentar novamente':'Carregando a lista, a primeira abertura pode demorar um pouco';
+}
+function ensureExtraDictionary(){
+ if(CATEGORY_INDEX.get('dictionary')?.expanded)return Promise.resolve(true);
+ if(extraDictionaryLoading)return extraDictionaryLoading;
+ extraDictionaryError='';
+ extraDictionaryLoading=fetch('./dicionario-typo.txt?v='+VERSION)
+  .then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()})
+  .then(raw=>indexDictionaryCategory(raw))
+  .then(count=>{if(count!==319480)throw Error('Lista incompleta');return true})
+  .catch(err=>{extraDictionaryError=String(err?.message||err);throw err})
+  .finally(()=>{extraDictionaryLoading=null;extraDictionaryStatus();if(current==='settings')renderSettings()});
+ extraDictionaryStatus();return extraDictionaryLoading;
+}
 function renderSettings(){
+ if(S.wordList==='dictionary'&&!extraDictionaryLoading&&!CATEGORY_INDEX.get('dictionary')?.expanded&&!extraDictionaryError)void ensureExtraDictionary().catch(()=>{});
+ extraDictionaryStatus();
  $('#rowHapticLevel').classList.toggle('hide',!(window.__notasHapticLevels===true&&S.haptics));
  document.querySelectorAll('input[name="wordList"]').forEach(r=>{r.checked=r.value===S.wordList});
  document.querySelectorAll('input[name="noteStart"]').forEach(r=>{r.checked=r.value===noteStartStyle()});
@@ -240,7 +263,7 @@ function renderSettings(){
  list.innerHTML=CAPS.slice(0,10).map(c=>{const tm=new Date(c.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',hour12:S.clock==='12'});const rd=captureReading(c);const alts=rd.alts.slice(1);const g=alts.length?`<br><span class="t" style="font-weight:400">Sugestões: ${esc(alts.join(', '))}</span>`:'';return `<div class="row"><span class="w">${esc(rd.alts[0]||'Sem correspondência')}${g}</span><span class="t">Exibido: ${esc(c.r)}<br>${tm}</span></div>`}).join('');
 }
 document.querySelectorAll('input[name="wordList"]').forEach(r=>r.addEventListener('change',()=>{
- if(r.checked){S.wordList=normalizeCategory(r.value);saveS()}
+ if(r.checked){S.wordList=normalizeCategory(r.value);saveS();if(S.wordList==='dictionary')void ensureExtraDictionary().catch(()=>{});extraDictionaryStatus()}
 }));
 document.querySelectorAll('input[name="noteStart"]').forEach(r=>r.addEventListener('change',()=>{
  if(r.checked&&Object.prototype.hasOwnProperty.call(NOTE_START_CLASSES,r.value)){S.noteStart=r.value;saveS()}
@@ -1002,6 +1025,7 @@ async function init(){
   applyNotesTheme();
   setRoot(screenColor('notes'));
   checkUpdates(true);
+  if(S.wordList==='dictionary')void ensureExtraDictionary().catch(()=>{});
   const dictRequest=fetch('./dictionary.txt?v='+VERSION).then(async r=>{
     if(!r.ok)throw Error('Dicionário indisponível');
     return r.text();

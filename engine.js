@@ -123,6 +123,49 @@ for(const [id,rows] of Object.entries(CATEGORY_DATA)){
   }
   CATEGORY_INDEX.set(id,{exact,folded,lengths,maxLength:Math.max(...lengths.keys())});
 }
+// The large user-supplied dictionary is indexed only when selected.
+// Exact results cover the entire list; fuzzy candidates are shortlisted
+// by compatible length plus first/last two normalized characters.
+async function indexDictionaryCategory(raw){
+ const lines=raw.replace(/^\uFEFF/,'').split(/\r?\n/);
+ const exact=new Map(),folded=new Map(),prefix=new Map(),suffix=new Map();
+ let maxLength=0,started=performance.now();
+ for(let i=0;i<lines.length;i++){
+  if((i&511)===0&&performance.now()-started>8){
+   await new Promise(resolve=>setTimeout(resolve,0));started=performance.now();
+  }
+  const word=normalizePhrase(lines[i]);
+  if(!word||exact.has(word)||!/^\p{L}+(?: \p{L}+)*$/u.test(word))continue;
+  const joined=compact(word),fold=_strip(joined),len=joined.length;
+  const entry={word,joined,fold,score:500,spaces:word.length-len,keys:null};
+  exact.set(word,entry);maxLength=Math.max(maxLength,len);
+  let group=folded.get(fold);
+  if(!group){group=[];folded.set(fold,group)}group.push(entry);
+  for(const [map,key] of [[prefix,len+':'+fold.slice(0,2)],[suffix,len+':'+fold.slice(-2)]]){
+   group=map.get(key);if(!group){group=[];map.set(key,group)}group.push(entry);
+  }
+ }
+ if(exact.size<1000)throw Error('Dicionário indisponível ou incompleto');
+ function select(joined,delta){
+  const len=joined.length+delta,fold=_strip(joined);
+  const a=prefix.get(len+':'+fold.slice(0,2))||[];
+  const b=suffix.get(len+':'+fold.slice(-2))||[];
+  const out=[],seen=new Set();
+  const add=x=>{if(!seen.has(x)){seen.add(x);if(!x.keys)x.keys=encodeWord(x.joined);out.push(x)}};
+  // Closest candidates preserving both edges are scored first.
+  if(a.length&&b.length){
+   const set=new Set(b);
+   for(const x of a){if(set.has(x))add(x);if(out.length>=4500)break}
+  }
+  for(const row of [a,b]){
+   for(const x of row){if(out.length>=4500)break;add(x)}
+   if(out.length>=4500)break;
+  }
+  return out;
+ }
+ CATEGORY_INDEX.set('dictionary',{exact,folded,lengths:new Map(),maxLength,select,expanded:true});
+ return exact.size;
+}
 function pair(a,b){return a>=0&&b>=0?KEY_TABLE[a][b]:null}
 function isNear(a,b){return a!==undefined&&b!==undefined&&!!pair(a,b)}
 function sameKey(a,b){return a>=0&&a===b}
@@ -281,7 +324,7 @@ function candidateFeatures(raw,category='names',evidence=null,recover=false){
   const workspace={pairs:new Int16Array(typed.length),scores:new Float64Array(CHANNELS.length),touch:touchMatrix(typed,evidence)};
   for(const delta of recover?[0,1,-1,2,-2,3,-3]:[0,1,-1,2,-2]){
     if(Math.abs(delta)===2&&Math.min(typed.length,typed.length+delta)<5)continue;
-    for(const entry of idx.lengths.get(joined.length+delta)||[]){
+    for(const entry of (idx.select?idx.select(joined,delta):idx.lengths.get(joined.length+delta))||[]){
       const paths=[];
       (recover?alignRecovery:alignFeatures)(typed,entry.keys,features=>paths.push(features),workspace);
       if(paths.length)candidates.push({entry,paths,spaceMismatch:spaces?Math.abs(spaces-entry.spaces):0});

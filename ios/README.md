@@ -15,3 +15,5 @@ The regression tests cover native haptic bridge compatibility, typing, and dual-
 CI validates the restored direct-entry flow without an obsolete confirmation helper
 
 Version 1.0.27: optional 319,480-entry dictionary, lazy indexed without changing default categories or the native haptics bridge
+
+Full dictionary verification in CI: exact entries, compound normalization and approximate-candidate bounds

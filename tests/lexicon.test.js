@@ -6,7 +6,7 @@ for(const file of ['categories.js','engine.js'])vm.runInContext(fs.readFileSync(
 const run=code=>vm.runInContext(code,ctx);
 const read=(word,list)=>JSON.parse(JSON.stringify(run('reading('+JSON.stringify(word)+','+JSON.stringify(list)+').alts')));
 const rows=JSON.parse(JSON.stringify(run('CATEGORY_DATA')));
-assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.length])),{names:1967,animals:316,objects:1616,countries:204});
+assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.length])),{names:1967,animals:316,objects:1616,countries:204,dictionary:0});
 assert(!rows.objects.some(([w])=>['hospital','serviço'].includes(w)));
 assert.equal(run('adjacentCost("a","o")'),Infinity);
 assert.equal(run('candidateFeatures("eduardq","names").candidates.some(c=>c.entry.word==="eduardo")'),false);
@@ -82,6 +82,7 @@ const sample=run(`(()=>{
  }
  const counts={valid:0,noise:0,empty:0,top1:0,top3:0};
  for(const [list,entries] of Object.entries(CATEGORY_DATA)){
+   if(!entries.length)continue;
    const dict=new Set(entries.map(([w])=>w));
    const verify=typed=>{
      const alts=rankFeatures(candidateFeatures(typed,list));

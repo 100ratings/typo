@@ -143,6 +143,7 @@ function vib(){}
 function fitLine(){}
 function renderLaunch(){}
 function renderPresetStatus(){}
+function extraDictionaryStatus(){}
 let dictionaryFailed=false;
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function noteStartStyle(){return 'title'}
